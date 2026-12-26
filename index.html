@@ -1470,7 +1470,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-5</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-6</p>
       </div>
     </div>
     <div>
@@ -3461,7 +3461,7 @@ function showUserMenu(){
           <button class="offer-modal-close" id="umClose" type="button">×</button>
         </div>
         <div class="offer-modal-body" style="padding-top:8px">
-          ${isYonetici ? '<button class="offer-btn offer-btn-primary" id="umTeklifLog" type="button" style="width:100%;margin-bottom:10px">📋 Teklif Kayıtları</button>' : ''}
+          <button class="offer-btn offer-btn-primary" id="umTeklifLog" type="button" style="width:100%;margin-bottom:10px">${isYonetici ? 'Teklif Kayıtları' : 'Tekliflerim'}</button>
           <button class="offer-btn offer-btn-secondary" id="umChangePw" type="button" style="width:100%;margin-bottom:10px">🔑 Şifremi Değiştir</button>
           <button class="offer-btn offer-btn-secondary" id="umLogout" type="button" style="width:100%;color:var(--danger);border-color:rgba(158,43,43,.3)">Çıkış Yap</button>
         </div>
@@ -3481,7 +3481,7 @@ function showUserMenu(){
     showToast('Çıkış yapıldı');
     setTimeout(showLoginModal, 300);
   });
-  if(isYonetici){
+  {
     document.getElementById('umTeklifLog').addEventListener('click', ()=>{
       document.getElementById('userMenuBackdrop').remove();
       showTeklifLogModal();
@@ -3535,7 +3535,7 @@ async function showTeklifLogModal(aramaMetni){
     <div class="offer-modal-backdrop open" id="tlogBackdrop">
       <div class="offer-modal" style="max-width:min(1100px,95vw);max-height:92vh;display:flex;flex-direction:column">
         <div class="offer-modal-header">
-          <h2>Teklif Kayıtları</h2>
+          <h2>${a.user.rol === 'satis' ? 'Tekliflerim' : 'Teklif Kayıtları'}</h2>
           <button class="offer-modal-close" id="tlogClose" type="button">×</button>
         </div>
         <div class="offer-modal-body" style="padding-top:12px;overflow:auto;flex:1">
@@ -3561,7 +3561,7 @@ async function showTeklifLogModal(aramaMetni){
       for(const k in t) o[k] = typeof t[k] === 'string' ? escapeHTML(t[k]) : t[k];
       return o;
     });
-    if(teklifler.length===0){ contentEl.innerHTML = '<p style="color:var(--ink-dim);text-align:center;padding:40px">Henüz teklif yok</p>'; return; }
+    if(teklifler.length===0){ contentEl.innerHTML = `<p style="color:var(--ink-dim);text-align:center;padding:40px">${a.user.rol === 'satis' ? 'Henüz teklif vermedin' : 'Henüz teklif yok'}</p>`; return; }
 
     // Özet
     const toplam = teklifler.reduce((s,t)=>s+(Number(t.teklifFiyati)||0),0);
