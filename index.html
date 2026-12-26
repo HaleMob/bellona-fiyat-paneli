@@ -1472,6 +1472,19 @@ body::before{
 .tlog-sec label{display:grid;place-items:center;width:40px;height:40px;cursor:pointer}
 .tlog-sil button,.tdetay-sil{min-height:40px;padding:0 16px;border:1px solid var(--danger);border-radius:var(--r-md);background:var(--danger);color:#fff;font:600 13px 'Inter',sans-serif;cursor:pointer}
 .tlog-sil button:disabled{background:transparent;color:var(--ink-mute);border-color:var(--line);cursor:default}
+.tlog-sekme{display:flex;gap:4px;margin-bottom:14px;padding:4px;border-radius:var(--r-md);background:var(--surface-sunk)}
+.tlog-sekme button{flex:1;min-height:42px;border:0;border-radius:8px;background:transparent;color:var(--ink-dim);font:600 14px 'Inter',sans-serif;cursor:pointer}
+.tlog-sekme button[aria-selected="true"]{background:var(--surface);color:var(--bellona-dark);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tlog-sekme button:focus-visible,.durum-sec:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
+.tlog-sekme b{margin-left:4px;font-variant-numeric:tabular-nums}
+.durum-sec{min-height:38px;max-width:170px;padding:0 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:600 13px 'Inter',sans-serif;cursor:pointer}
+.durum-sec[data-d="Satıldı"]{border-color:#1f7a45;background:#e8f5ec;color:#175c34}
+.durum-sec[data-d="Başka yerden aldı"],.durum-sec[data-d="Vazgeçti"]{border-color:var(--danger);background:var(--danger-soft);color:var(--danger)}
+.durum-sec:disabled{opacity:.55;cursor:wait}
+@media (max-width:720px){
+  .durum-sec{min-height:44px;font-size:16px;max-width:190px}
+  #tlogBody .tlog-tarih{white-space:normal!important}
+}
 .tdetay-sil{margin-top:18px;background:transparent;color:var(--danger)}
 .tdetay-sil:disabled{opacity:.5}
 .update-bar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:700;max-width:420px;margin:0 auto;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:#fff;border-radius:var(--r-md);font:500 14px 'Inter',sans-serif}
@@ -1494,7 +1507,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-9</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-10</p>
       </div>
     </div>
     <div>
@@ -3543,6 +3556,43 @@ function fmtTarih(v){
   return m ? `${m[3]}.${m[2]}.${m[1]} / ${m[4]}:${m[5]}` : str;
 }
 
+// ---- Teklif durumu: kapanan teklifler Pasif sekmesinde durur ----
+const DURUM_ACIK = 'Takipte';
+const DURUM_KAPALI = ['Satıldı', 'Başka yerden aldı', 'Vazgeçti'];
+const pasifMi = t => DURUM_KAPALI.includes(t.durum);
+// Admin hepsini, şef kendi mağazasını, satış kendi teklifini işaretler
+function durumYetki(t){
+  const u = (getAuth() || {user:{}}).user;
+  return u.rol === 'admin' || t._key.kullanici === u.username || (u.rol === 'sef' && t._magaza === u.magaza);
+}
+function durumSec(t, i){
+  if(!durumYetki(t)) return t.durum || DURUM_ACIK;
+  const d = pasifMi(t) ? t.durum : DURUM_ACIK;
+  return `<select class="durum-sec" data-durum="${i}" data-d="${d}" aria-label="Durum: ${t.musteriAd||''}">` +
+    [DURUM_ACIK, ...DURUM_KAPALI].map(x => `<option${x===d?' selected':''}>${x}</option>`).join('') + '</select>';
+}
+document.addEventListener('change', async e => {
+  const sel = e.target.closest && e.target.closest('[data-durum]');
+  if(!sel) return;
+  const i = +sel.dataset.durum, t = (window.__currentTeklifler || [])[i], a = getAuth();
+  if(!t || !a) return;
+  const eski = sel.dataset.d, yeni = sel.value;
+  const uygula = d => document.querySelectorAll(`[data-durum="${i}"]`).forEach(x => { x.value = d; x.dataset.d = d; x.disabled = false; });
+  sel.disabled = true;
+  let hata = '';
+  try{
+    const res = await apiCall({action:'teklifDurum', token:a.token, kayit:t._key, durum:yeni});
+    if(!res.ok) hata = res.error === 'unknown_action' ? 'Durum kaydı için Apps Script güncellenmeli' : res.error === 'auth_required' ? 'Oturum süresi dolmuş, tekrar giriş yap' : res.error === 'yetkisiz' ? 'Bu teklifin durumunu değiştirme yetkin yok' : res.error === 'kayit_yok' ? 'Teklif bulunamadı, listeyi yeniden aç' : 'Kaydedilemedi: ' + (res.msg || res.error || '');
+  }catch(err){ hata = 'Kaydedilemedi, bağlantıyı kontrol et'; }
+  if((window.__currentTeklifler || [])[i] !== t) { if(hata) showToast(hata); return; }
+  if(hata){ uygula(eski); showToast(hata); return; }
+  t.durum = yeni;
+  uygula(yeni);
+  if(window.__tlogYenile) window.__tlogYenile(i);
+  const ad = t._key.musteriAd || 'Teklif';
+  showToast(yeni === DURUM_ACIK ? `${ad}: Aktif listesine döndü` : `${ad}: ${yeni}, Pasif listesine alındı`);
+});
+
 // Yalnızca admin: seçilen teklifleri siler
 async function teklifSil(liste){
   const a = getAuth();
@@ -3597,15 +3647,12 @@ async function showTeklifLogModal(aramaMetni){
     const adminMi = a.user.rol === 'admin';
     // Silme anahtarı ham veriden alınır, ekrana basılan metinler güvenli hale getirilir
     const teklifler = (res.teklifler || []).map(t => {
-      const o = {_key:{kayitZamani:t.kayitZamani, tarih:t.tarih, kullanici:t.kullanici, musteriAd:t.musteriAd}};
+      const o = {_key:{kayitZamani:t.kayitZamani, tarih:t.tarih, kullanici:t.kullanici, musteriAd:t.musteriAd}, _magaza:t.magaza};
       for(const k in t) o[k] = typeof t[k] === 'string' ? escapeHTML(t[k]) : t[k];
       return o;
     });
     if(teklifler.length===0){ contentEl.innerHTML = `<p style="color:var(--ink-dim);text-align:center;padding:40px">${a.user.rol === 'satis' ? 'Henüz teklif vermedin' : 'Henüz teklif yok'}</p>`; return; }
 
-    // Özet
-    const toplam = teklifler.reduce((s,t)=>s+(Number(t.teklifFiyati)||0),0);
-    const avg = teklifler.reduce((s,t)=>s+(Number(t.indirimYuzde)||0),0)/teklifler.length;
     // Detay için global sakla
     window.__currentTeklifler = teklifler;
 
@@ -3615,12 +3662,19 @@ async function showTeklifLogModal(aramaMetni){
       .replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u')
       .replace(/ö/g,'o').replace(/ç/g,'c');
 
-    const searchBlobs = teklifler.map(t => normalize([
+    const blobYap = t => normalize([
       t.musteriAd, t.musteriTel, t.personel, t.magaza,
       t.urunKodlari, t.urunAdlari, t.durum, t.notlar, t.dosyaAdi, fmtTarih(t.tarih)
-    ].join(' ')));
+    ].join(' '));
+    const searchBlobs = teklifler.map(blobYap);
+    // Menüden açılınca Aktif; silme sonrası yenilemede bulunulan sekme korunur
+    let sekme = typeof aramaMetni === 'string' && window.__tlogSekme === 'pasif' ? 'pasif' : 'aktif';
 
     contentEl.innerHTML = `
+      <div class="tlog-sekme" role="tablist">
+        <button type="button" role="tab" data-sekme="aktif">Aktif <b></b></button>
+        <button type="button" role="tab" data-sekme="pasif">Pasif <b></b></button>
+      </div>
       <div class="tlog-ozet" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">
         <div style="background:var(--primary-tint);padding:12px;border-radius:8px">
           <div style="font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.05em">Teklif Sayısı</div>
@@ -3628,11 +3682,11 @@ async function showTeklifLogModal(aramaMetni){
         </div>
         <div style="background:var(--accent-soft);padding:12px;border-radius:8px">
           <div style="font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.05em">Toplam Teklif Tutarı</div>
-          <div style="font-size:18px;font-weight:700;color:var(--accent-ink);font-variant-numeric:tabular-nums">${toplam.toLocaleString('tr-TR',{maximumFractionDigits:0})} ₺</div>
+          <div style="font-size:18px;font-weight:700;color:var(--accent-ink);font-variant-numeric:tabular-nums" id="tlogToplam"></div>
         </div>
         <div style="background:var(--danger-soft);padding:12px;border-radius:8px">
           <div style="font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.05em">Ort. İndirim</div>
-          <div style="font-size:22px;font-weight:700;color:var(--danger);font-variant-numeric:tabular-nums">%${avg.toFixed(1)}</div>
+          <div style="font-size:22px;font-weight:700;color:var(--danger);font-variant-numeric:tabular-nums" id="tlogOrt"></div>
         </div>
       </div>
 
@@ -3660,6 +3714,7 @@ async function showTeklifLogModal(aramaMetni){
               ${adminMi ? '<th style="width:40px"></th>' : ''}
               <th style="padding:8px">Tarih</th>
               <th style="padding:8px">Müşteri</th>
+              <th style="padding:8px">Durum</th>
               <th style="padding:8px">Mağaza</th>
               <th style="padding:8px">Personel</th>
               <th style="padding:8px">Telefon</th>
@@ -3667,23 +3722,22 @@ async function showTeklifLogModal(aramaMetni){
               <th style="padding:8px;text-align:right">Liste</th>
               <th style="padding:8px;text-align:right">Teklif</th>
               <th style="padding:8px;text-align:right">İnd.%</th>
-              <th style="padding:8px">Durum</th>
               <th style="padding:8px;text-align:center">Detay</th>
             </tr>
           </thead>
           <tbody id="tlogBody">
             ${teklifler.map((t,i)=>`
               <tr data-idx="${i}" style="border-top:1px solid var(--line)">
-                ${adminMi ? `<td class="tlog-sec"><label><input type="checkbox" data-sec="${i}" aria-label="Seç: ${t.musteriAd||''}"></label></td>` : ''}<td style="padding:8px;white-space:nowrap">${fmtTarih(t.tarih)}</td>
+                ${adminMi ? `<td class="tlog-sec"><label><input type="checkbox" data-sec="${i}" aria-label="Seç: ${t.musteriAd||''}"></label></td>` : ''}<td class="tlog-tarih" style="padding:8px;white-space:nowrap">${fmtTarih(t.tarih)}</td>
                 <td style="padding:8px;font-weight:600">${t.musteriAd||''}</td>
+                <td style="padding:4px 8px">${durumSec(t,i)}</td>
                 <td style="padding:8px">${t.magaza||''}</td>
                 <td style="padding:8px">${t.personel||''}</td>
-                <td style="padding:8px;font-family:'JetBrains Mono',monospace;font-size:10px">${t.musteriTel||''}</td>
+                <td style="padding:8px;white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:10px">${t.musteriTel||''}</td>
                 <td style="padding:8px;text-align:center;color:var(--ink-dim)">${t.kalemSayisi||'—'}</td>
                 <td style="padding:8px;text-align:right;font-variant-numeric:tabular-nums">${(Number(t.listeFiyati9Tx)||0).toLocaleString('tr-TR',{maximumFractionDigits:0})}</td>
                 <td style="padding:8px;text-align:right;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums">${(Number(t.teklifFiyati)||0).toLocaleString('tr-TR',{maximumFractionDigits:0})}</td>
                 <td style="padding:8px;text-align:right;color:var(--danger);font-variant-numeric:tabular-nums">%${(Number(t.indirimYuzde)||0).toFixed(1)}</td>
-                <td style="padding:8px">${t.durum||''}</td>
                 <td style="padding:8px;text-align:center">
                   <button onclick="showTeklifDetay(${i})" title="Teklif detayları"
                     style="background:none;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px;color:var(--bellona-dark);transition:all .12s"
@@ -3710,31 +3764,42 @@ async function showTeklifLogModal(aramaMetni){
     const tableEl = document.getElementById('tlogTable');
     const rows = document.querySelectorAll('#tlogBody tr');
 
+    const sekmeBtn = [...contentEl.querySelectorAll('[data-sekme]')];
     function applyFilter(){
-      const q = normalize(searchEl.value.trim());
       clearBtn.style.display = searchEl.value ? 'block' : 'none';
       searchEl.style.borderColor = searchEl.value ? 'var(--bellona)' : 'var(--line)';
-      if(!q){
-        rows.forEach(r => r.style.display = '');
-        countShown.textContent = teklifler.length;
-        emptyEl.style.display = 'none';
-        tableEl.style.display = '';
-        return;
-      }
       // Birden fazla terim boşlukla ayrıldıysa hepsi eşleşmeli (AND)
-      const terms = q.split(/\s+/).filter(Boolean);
-      let shown = 0;
+      const terms = normalize(searchEl.value.trim()).split(/\s+/).filter(Boolean);
+      const uyar = i => terms.every(x => searchBlobs[i].indexOf(x) >= 0);
+      const say = {aktif:0, pasif:0};
+      const gorunen = [];
+      let sekmeToplam = 0;
       rows.forEach(r => {
-        const idx = parseInt(r.dataset.idx, 10);
-        const blob = searchBlobs[idx] || '';
-        const match = terms.every(t => blob.indexOf(t) >= 0);
-        r.style.display = match ? '' : 'none';
-        if(match) shown++;
+        const i = +r.dataset.idx, yer = pasifMi(teklifler[i]) ? 'pasif' : 'aktif', m = uyar(i);
+        if(m) say[yer]++;
+        if(yer === sekme) sekmeToplam++;
+        const goster = m && yer === sekme;
+        r.style.display = goster ? '' : 'none';
+        if(goster) gorunen.push(teklifler[i]);
       });
-      countShown.textContent = shown;
-      emptyEl.style.display = shown === 0 ? 'block' : 'none';
-      tableEl.style.display = shown === 0 ? 'none' : '';
+      sekmeBtn.forEach(b => {
+        b.setAttribute('aria-selected', b.dataset.sekme === sekme);
+        b.querySelector('b').textContent = `(${say[b.dataset.sekme]})`;
+      });
+      const topla = k => gorunen.reduce((x,t) => x + (Number(t[k])||0), 0);
+      countShown.textContent = gorunen.length;
+      document.getElementById('tlogCountTotal').textContent = ' / ' + sekmeToplam;
+      document.getElementById('tlogToplam').textContent = topla('teklifFiyati').toLocaleString('tr-TR',{maximumFractionDigits:0}) + ' ₺';
+      document.getElementById('tlogOrt').textContent = gorunen.length ? '%' + (topla('indirimYuzde')/gorunen.length).toFixed(1) : '—';
+      const bos = gorunen.length === 0;
+      emptyEl.textContent = terms.length ? 'Bu sekmede aramayla eşleşen teklif yok.' : sekme === 'pasif' ? 'Pasif teklif yok. Bir teklifi Satıldı, Başka yerden aldı ya da Vazgeçti yapınca buraya gelir.' : 'Takipte olan teklif yok.';
+      emptyEl.style.display = bos ? 'block' : 'none';
+      tableEl.style.display = bos ? 'none' : '';
     }
+    let secimTemizle = () => {};
+    sekmeBtn.forEach(b => b.addEventListener('click', () => { sekme = window.__tlogSekme = b.dataset.sekme; applyFilter(); secimTemizle(); }));
+    window.__tlogSekme = sekme;
+    window.__tlogYenile = i => { searchBlobs[i] = blobYap(teklifler[i]); applyFilter(); secimTemizle(); };
 
     if(adminMi){
       const silBtn = document.getElementById('tlogSilBtn');
@@ -3750,9 +3815,8 @@ async function showTeklifLogModal(aramaMetni){
       kutular.forEach(k => k.addEventListener('change', guncelle));
       hepsi.addEventListener('change', () => { gorunen().forEach(k => k.checked = hepsi.checked); guncelle(); });
       // Arama değişince ekranda görünmeyen kayıt seçili kalmasın
-      searchEl.addEventListener('input', () => setTimeout(() => {
-        const g = new Set(gorunen()); kutular.forEach(k => { if(!g.has(k)) k.checked = false; }); guncelle();
-      }));
+      secimTemizle = () => { const g = new Set(gorunen()); kutular.forEach(k => { if(!g.has(k)) k.checked = false; }); guncelle(); };
+      searchEl.addEventListener('input', () => setTimeout(secimTemizle));
       silBtn.addEventListener('click', async () => {
         silBtn.disabled = true;
         const ok = await teklifSil(kutular.filter(k => k.checked).map(k => teklifler[+k.dataset.sec]));
@@ -3760,7 +3824,8 @@ async function showTeklifLogModal(aramaMetni){
       });
     }
     searchEl.addEventListener('input', applyFilter);
-    if(typeof aramaMetni === 'string' && aramaMetni){ searchEl.value = aramaMetni; applyFilter(); }
+    if(typeof aramaMetni === 'string' && aramaMetni) searchEl.value = aramaMetni;
+    applyFilter();
     searchEl.addEventListener('focus', ()=> searchEl.style.borderColor = 'var(--bellona)');
     searchEl.addEventListener('blur', ()=> { if(!searchEl.value) searchEl.style.borderColor = 'var(--line)'; });
     clearBtn.addEventListener('click', ()=>{ searchEl.value = ''; searchEl.dispatchEvent(new Event('input')); searchEl.focus(); });
@@ -3813,7 +3878,7 @@ window.showTeklifDetay = function(i){
             <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Tarih</div><div style="color:var(--ink)">${fmtTarih(t.tarih)}</div></div>
             <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Mağaza</div><div style="color:var(--ink)">${t.magaza||'—'}</div></div>
             <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Personel</div><div style="color:var(--ink)">${t.personel||'—'}</div></div>
-            <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Durum</div><div style="color:var(--ink);font-weight:600">${t.durum||'—'}</div></div>
+            <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Durum</div><div style="color:var(--ink);font-weight:600">${durumSec(t,i)}</div></div>
           </div>
 
           <!-- Ürün listesi -->
