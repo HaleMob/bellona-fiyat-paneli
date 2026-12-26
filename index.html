@@ -934,7 +934,6 @@ body::before{
 .btn svg{width:18px;height:18px;flex-shrink:0}
 .offer-btn svg{width:16px;height:16px;flex-shrink:0;display:inline-block;vertical-align:middle;margin-right:4px}
 .cart-close svg, .modal-close svg, .offer-modal-close svg{width:18px;height:18px}
-.staff-btn svg{width:14px;height:14px}
 .notes-btn svg{width:12px;height:12px}
 .cart-empty-icon svg{width:100%;height:100%}
 
@@ -1118,31 +1117,6 @@ body::before{
   background:var(--danger);color:#fff;
   padding:1px 6px;border-radius:999px;
   font-size:9px;font-weight:700;letter-spacing:.02em;
-}
-
-/* Personel paneli */
-.staff-panel{
-  margin-top:12px;padding:12px 14px;
-  background:var(--accent-soft);border-radius:var(--r-md);
-}
-.staff-btn{
-  display:flex;align-items:center;gap:8px;
-  background:transparent;border:none;cursor:pointer;
-  font-family:'Inter',sans-serif;font-size:12px;color:var(--accent-ink);
-  font-weight:600;letter-spacing:.01em;
-}
-.staff-discount-row{
-  display:flex;justify-content:space-between;padding:4px 0;
-  font-size:12px;color:var(--ink-2);
-}
-.staff-discount-row.final{
-  margin-top:8px;padding-top:8px;border-top:1px solid rgba(179,138,62,.3);
-  font-weight:600;font-size:14px;color:var(--accent-ink);
-}
-.staff-code-alert{
-  margin-top:8px;padding:8px 10px;background:var(--surface);
-  border-radius:var(--r-sm);font-size:12px;color:var(--ink-2);
-  border-left:3px solid var(--accent);
 }
 
 /* ============================================================================
@@ -1419,20 +1393,29 @@ body::before{
 .cart-item{flex-shrink:0}
 .cart-footer{flex-shrink:0;max-height:62dvh;overflow-y:auto;padding:12px 24px calc(14px + env(safe-area-inset-bottom))}
 .cart-total-row.grand{margin-top:2px;padding:8px 0 2px}
-.notes-panel,.staff-panel{display:none}
-.notes-panel.show,.staff-panel.show{display:block}
-.notes-textarea{font-size:16px}
+.notes-textarea{display:block;min-height:120px;padding:12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);font-size:16px}
+.notes-textarea:focus{outline:2px solid var(--bellona);outline-offset:-1px}
+.notes-help{font-size:13px;margin:0 0 12px}
+.notes-actions{display:flex;gap:10px;margin-top:14px}
+.notes-actions .btn{flex:1}
+#notesModal{align-items:flex-start;padding-top:10vh}
 .cart-item-remove{position:static;width:auto;height:auto;padding:6px 0;font-size:12px;border-radius:4px;text-decoration:underline}
 .cart-item-qty button{width:36px;height:36px;font-size:17px}
 .cart-item-qty span{min-width:28px;text-align:center;font-weight:600}
 .cart-offer-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:14px;border:none;border-radius:var(--r-md);background:var(--primary);color:#fff;font:600 16px 'Inter',sans-serif;cursor:pointer}
 .cart-offer-btn svg{width:18px;height:18px}
 .cart-offer-btn:hover{background:var(--primary-ink)}
-.cart-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cart-tools{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;margin-top:8px}
 .cart-tool{min-height:42px;padding:8px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:500 13px 'Inter',sans-serif;cursor:pointer}
 .cart-tool.active,.cart-tool.has-content{border-color:var(--bellona);background:var(--bellona-soft)}
 .cart-tool.danger{color:var(--danger)}
-#notesBtnStatus{color:var(--ink-dim)}
+#notesBtnStatus{color:var(--ink-dim);margin-left:5px}
+.cart-item{padding:12px}
+.cart-item-right{gap:3px}
+.cart-item-price{margin-top:4px}
+.cart-item-remove{padding:4px 0 0}
+.update-bar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:700;max-width:420px;margin:0 auto;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:#fff;border-radius:var(--r-md);font:500 14px 'Inter',sans-serif}
+.update-bar button{padding:9px 16px;border:0;border-radius:8px;background:#fff;color:var(--ink);font:600 14px 'Inter',sans-serif;cursor:pointer}
 /* Teklif formu */
 #offerModal .offer-modal-body{padding:0}
 #offerModal input{height:46px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:500 16px 'Inter',sans-serif;min-width:0}
@@ -1451,7 +1434,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-3</p>
       </div>
     </div>
     <div>
@@ -1590,36 +1573,9 @@ body::before{
       Teklif Ver (PDF)
     </button>
     <div class="cart-tools">
-      <button class="cart-tool" id="notesBtn" type="button">Özel not <span id="notesBtnStatus">ekle</span></button>
-      <button class="cart-tool" id="staffBtn" type="button">Personel indirimi</button>
-      <button class="cart-tool" id="cartCopy" type="button">Listeyi kopyala</button>
-      <button class="cart-tool danger" id="cartClear" type="button">Sepeti temizle</button>
-    </div>
-    <div class="notes-panel" id="notesPanel">
-      <div class="notes-panel-label">Özel Notlar (PDF'de kırmızı görünecek)</div>
-      <textarea
-        id="notesTextarea"
-        class="notes-textarea"
-        placeholder="Örn. Teslimat 2 hafta içinde · Montaj dahildir · Farklı renk talebi..."
-        maxlength="500"></textarea>
-      <div class="notes-help">
-        Bu not <strong>PDF teklifin altında</strong> kırmızı ve büyük harflerle yazılacaktır.
-      </div>
-    </div>
-    <div class="staff-panel" id="staffPanel">
-      <div class="staff-discount-row">
-        <span>Online Toplam</span>
-        <span class="old" id="staffOrig">—</span>
-      </div>
-      <div class="staff-discount-row">
-        <span>İndirim Oranı</span>
-        <span class="badge-20">%20 İNDİRİM</span>
-      </div>
-      <div class="staff-discount-row final">
-        <span>Personel Fiyatı</span>
-        <strong id="staffFinal">— <span class="cur">₺</span></strong>
-      </div>
-      <div class="staff-code-alert" id="staffAlert"></div>
+      <button class="cart-tool" id="notesBtn" type="button">Özel not<span id="notesBtnStatus">ekle</span></button>
+      <button class="cart-tool" id="cartCopy" type="button">Kopyala</button>
+      <button class="cart-tool danger" id="cartClear" type="button">Temizle</button>
     </div>
   </div>
 </aside>
@@ -1669,6 +1625,18 @@ body::before{
 </div>
 
 <!-- Teklif Modal -->
+<div class="modal-backdrop" id="notesModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notesTitle">
+    <div class="modal-name" id="notesTitle" style="margin-bottom:6px">Özel not</div>
+    <p class="notes-help">Bu not PDF teklifin altında kırmızı ve büyük harflerle yazılır.</p>
+    <textarea id="notesTextarea" class="notes-textarea" rows="5" maxlength="500" placeholder="Örn. Teslimat 2 hafta içinde, montaj dahildir"></textarea>
+    <div class="notes-actions">
+      <button class="btn btn-ghost" id="notesDelete" type="button">Notu sil</button>
+      <button class="btn btn-primary" id="notesDone" type="button">Kaydet</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="offerModal">
   <div class="modal" role="dialog" aria-modal="true">
     <button class="modal-close" id="offerModalClose" aria-label="Kapat">
@@ -2100,7 +2068,7 @@ function renderCart(){
           <button data-act="inc" data-id="${escapeHTML(p.id)}" aria-label="Artır">+</button>
         </div>
         <div class="cart-item-price">${fmtPrice(subInst)}<span class="cur">₺</span></div>
-        <div class="cart-item-unit">9 taksit · ${it.qty}×${fmtPrice(p.price)}</div>
+        <div class="cart-item-unit">9 taksit${it.qty>1?` · ${it.qty}×${fmtPrice(p.price)}`:''}</div>
         <div class="cart-item-unit">peşin · ${fmtPrice(subCash)} ₺</div>
         <button class="cart-item-remove" data-act="rm" data-id="${escapeHTML(p.id)}">Kaldır</button>
       </div>
@@ -2124,81 +2092,12 @@ function renderCart(){
   cartSumCash.textContent = fmtPrice(sumCash) + ' ₺';
   cartSumInst.innerHTML = fmtPrice(sumInst) + ' <span class="cur">₺</span>';
   cartFooter.style.display='block';
-  updateStaffPanel();
-}
-
-// ===== PERSONEL İNDİRİMİ =====
-// Kurallar:
-//  - Online (peşin) fiyattan %20 indirim
-//  - Personel tek başına en fazla 150.000 TL alışveriş yapabilir (kendi koduyla)
-//  - Her ek 150.000 TL için bir arkadaş kodu gerekir
-//  - Kapasite hesabı ORİJİNAL online fiyat üzerinden yapılır, indirimli değil
-const STAFF_LIMIT_PER_CODE = 150000;
-const STAFF_DISCOUNT_RATE = 0.20;
-
-const staffBtn = document.getElementById('staffBtn');
-const staffPanel = document.getElementById('staffPanel');
-const staffOrig = document.getElementById('staffOrig');
-const staffFinal = document.getElementById('staffFinal');
-const staffAlert = document.getElementById('staffAlert');
-let staffActive = false;
-
-staffBtn.addEventListener('click',()=>{
-  if(cart.size === 0){
-    showToast('Önce sepete ürün ekleyin');
-    return;
-  }
-  staffActive = !staffActive;
-  staffBtn.classList.toggle('active', staffActive);
-  staffPanel.classList.toggle('show', staffActive);
-  if(staffActive) updateStaffPanel();
-});
-
-function updateStaffPanel(){
-  if(!staffActive) return;
-  const items = [...cart.values()];
-  if(items.length === 0){
-    staffActive = false;
-    staffBtn.classList.remove('active');
-    staffPanel.classList.remove('show');
-    return;
-  }
-  const sumCash = items.reduce((s,it)=>s + (it.product.cash!=null?it.product.cash:it.product.price)*it.qty, 0);
-  const discounted = sumCash * (1 - STAFF_DISCOUNT_RATE);
-
-  staffOrig.textContent = fmtPrice(sumCash) + ' ₺';
-  staffFinal.innerHTML = fmtPrice(discounted) + ' <span class="cur">₺</span>';
-
-  // Arkadaş kodu hesabı: Kendi 150.000'inden sonra gereken her 150.000 için +1 arkadaş
-  // Kapasite hesabı ORİJİNAL online fiyat üzerinden
-  const overLimit = sumCash - STAFF_LIMIT_PER_CODE;
-  let friendCodes = 0;
-  if(overLimit > 0){
-    friendCodes = Math.ceil(overLimit / STAFF_LIMIT_PER_CODE);
-  }
-
-  if(friendCodes === 0){
-    const kalan = STAFF_LIMIT_PER_CODE - sumCash;
-    staffAlert.className = 'staff-code-alert ok';
-    staffAlert.innerHTML = `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      <div>Kendi personel kodunuz yeterli. Ek koda gerek yok.<br>
-      <span style="color:var(--ink-mute);font-size:11px">Limitinize kalan: <strong>${fmtPrice(kalan)} ₺</strong></span></div>
-    `;
-  } else {
-    staffAlert.className = 'staff-code-alert warn';
-    staffAlert.innerHTML = `
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <div>Kendi kodunuzun 150.000 ₺ limitini aşıyor.<br>
-      <span class="code-num">${friendCodes}</span> arkadaş kodu daha gerekli.</div>
-    `;
-  }
 }
 
 document.getElementById('cartClear').addEventListener('click',()=>{
   if(cart.size===0) return;
   if(confirm('Sepet temizlensin mi?')){
-    cart.clear(); renderCart(); render();
+    cart.clear(); notesTextarea.value=''; updateNotesBtnState(); renderCart(); render();
   }
 });
 document.getElementById('cartCopy').addEventListener('click',()=>{
@@ -2533,18 +2432,17 @@ loadStockFromStorage();
 
 // ===== ÖZEL NOTLAR =====
 const notesBtn = document.getElementById('notesBtn');
-const notesPanel = document.getElementById('notesPanel');
+const notesModal = document.getElementById('notesModal');
 const notesTextarea = document.getElementById('notesTextarea');
 const notesBtnStatus = document.getElementById('notesBtnStatus');
-let notesOpen = false;
-
+function closeNotes(){ notesTextarea.blur(); notesModal.classList.remove('open'); }
 notesBtn.addEventListener('click',()=>{
-  notesOpen = !notesOpen;
-  notesPanel.classList.toggle('show', notesOpen);
-  if(notesOpen){
-    setTimeout(()=>notesTextarea.focus(), 50);
-  }
+  notesModal.classList.add('open');
+  notesTextarea.focus(); // iPhone klavyeyi yalnızca dokunma anında açar, geciktirme
 });
+document.getElementById('notesDone').addEventListener('click',closeNotes);
+document.getElementById('notesDelete').addEventListener('click',()=>{ notesTextarea.value=''; updateNotesBtnState(); closeNotes(); });
+notesModal.addEventListener('click',e=>{ if(e.target===notesModal) closeNotes(); });
 
 notesTextarea.addEventListener('input',()=>{
   updateNotesBtnState();
@@ -2555,7 +2453,7 @@ function updateNotesBtnState(){
   if(val.length > 0){
     notesBtn.classList.add('has-content');
     // Karakter sayısı veya "var" göstergesi
-    notesBtnStatus.innerHTML = '<span class="notes-badge">NOT VAR</span>';
+    notesBtnStatus.innerHTML = 'var ✓';
   } else {
     notesBtn.classList.remove('has-content');
     notesBtnStatus.textContent = 'ekle';
@@ -2719,15 +2617,20 @@ document.getElementById('offerBtn').addEventListener('click',()=>{
   });
   // Önizlemeyi güncelle
   updateOfferPreview();
-  // Modal'ı aç
+  // Sepeti kapat, formu tek başına göster
+  offerFromCart = cartDrawer.classList.contains('open');
+  closeCart();
   offerModal.classList.add('open');
   document.body.style.overflow = 'hidden';
   setTimeout(()=>offerNameEl.focus(), 100);
 });
 
-function closeOfferModal(){
+let offerFromCart = false;
+function closeOfferModal(saved){
   offerModal.classList.remove('open');
   document.body.style.overflow = '';
+  if(offerFromCart && saved !== true) openCart();
+  offerFromCart = false;
   // Hata mesajlarını temizle
   ['offerName','offerSurname','offerPhone','offerCustomPrice'].forEach(id=>{
     const inp = document.getElementById(id); if(inp) inp.classList.remove('error');
@@ -2907,7 +2810,7 @@ document.getElementById('offerSave').addEventListener('click', async ()=>{
     showToast('Teklif PDF olarak indirildi: ' + filename);
     // Teklifi Google Sheet'e log'la (background)
     try { logTeklif(offerData); } catch(e){ console.warn('Log hatası:', e); }
-    closeOfferModal();
+    closeOfferModal(true);
   } catch(err){
     console.error(err);
     showToast('PDF oluşturulamadı: ' + err.message);
@@ -4001,6 +3904,31 @@ async function syncStockFromCloud(silent=true){
 
 setTimeout(syncStockFromCloud, 1500);
 window.addEventListener('online', () => syncStockFromCloud(false));
+
+// ============== SÜRÜM KONTROLÜ ==============
+// Telefon eski sayfayı önbellekten açarsa: sepet boşsa kendisi yenilenir, doluysa sorar.
+(function(){
+  if(!/^https?:$/.test(location.protocol)) return;
+  let busy = false;
+  async function check(){
+    if(busy || document.getElementById('updateBar')) return;
+    busy = true;
+    try{
+      const r = await fetch(location.pathname + '?kontrol=' + Date.now(), {method:'HEAD', cache:'no-store'});
+      const remote = Date.parse(r.headers.get('last-modified') || '');
+      const mine = Date.parse(document.lastModified);
+      if(!r.ok || !remote || !mine || remote - mine < 2000) return;
+      if(new URLSearchParams(location.search).get('v') === String(remote)) return; // döngü koruması
+      const go = () => location.replace(location.pathname + '?v=' + remote);
+      const writing = document.querySelector('.modal-backdrop.open, .offer-modal-backdrop.open');
+      if(cart.size === 0 && !writing) return go();
+      document.body.insertAdjacentHTML('beforeend','<div class="update-bar" id="updateBar"><span>Panelin yeni sürümü var. Yenilersen sepet boşalır.</span><button type="button">Yenile</button></div>');
+      document.querySelector('#updateBar button').onclick = go;
+    }catch(e){} finally{ busy = false; }
+  }
+  setTimeout(check, 1500);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) check(); });
+})();
 </script>
 </body>
 </html>
