@@ -821,6 +821,30 @@ body::before{
 .buy-step span{white-space:nowrap}
 .modal-actions .buy .buy-add{background:var(--primary);color:#fff}
 
+/* Stok: iki sayı + durum */
+.stk{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:10px;font:400 13px 'Inter',sans-serif;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+.stk strong{color:var(--ink);font-weight:700}
+.stk .eksi,.modal-stock .eksi,.variant-nums .eksi{color:var(--danger)}
+.stk-tag{padding:3px 9px;border-radius:6px;font:600 12px 'Inter',sans-serif;background:var(--surface-sunk);color:var(--ink-dim);white-space:nowrap}
+.satilir .stk-tag,.stk-tag.satilir{background:var(--success-soft);color:var(--success)}
+.kayar .stk-tag,.stk-tag.kayar{background:#FBE7B8;color:#6B4700}
+.cart-item .stk{margin:6px 0 0;font-size:12px}
+.stk-uyari{margin-top:4px;font-size:12px;font-weight:600;color:var(--danger)}
+.stk-filtre{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font:500 13px 'Inter',sans-serif;color:var(--ink-dim)}
+.stk-filtre:empty{display:none}
+.stk-f{min-height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:500 13px 'Inter',sans-serif;cursor:pointer}
+.stk-f b{color:var(--ink-dim);font-weight:500;margin-left:3px}
+.stk-f[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.stk-f[aria-pressed=true] b{color:#fff}
+.modal-stock p{margin:8px 0 0;font-size:13px;color:var(--ink)}
+.ms-nums{display:flex;align-items:center;gap:22px;font-size:12px;color:var(--ink-dim)}
+.ms-nums strong{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ms-nums .stk-tag{margin-left:auto}
+.variant-row{align-items:flex-start;flex-direction:column;gap:8px}
+.variant-nums{display:flex;align-items:center;gap:16px;width:100%;font-size:12px;color:var(--ink-dim)}
+.variant-nums strong{margin-left:5px;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.variant-nums .stk-tag{margin-left:auto}
+
 /* Alttaki sepet çubuğu */
 .cart-bar{
   position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:150;
@@ -1470,7 +1494,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-6</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-7</p>
       </div>
     </div>
     <div>
@@ -1513,6 +1537,7 @@ body::before{
       <code>nadia*başlık</code>, <code>22NAD*</code> gibi desenler de çalışır.
     </div>
     <div id="chips" class="filter-chips"></div>
+    <div class="stk-filtre" id="stokFiltre"></div>
   </section>
 
   <div class="stats">
@@ -1554,13 +1579,7 @@ body::before{
       <div class="modal-sec-val" id="modalInstallment">—</div>
     </div>
 
-    <div class="modal-stock no-data" id="modalStock" style="display:none">
-      <div>
-        <div class="modal-stock-label" id="modalStockLabel">STOK DURUMU</div>
-        <div style="font-family:'Inter',sans-serif;font-size:11px;opacity:.85;margin-top:2px" id="modalStockSub">—</div>
-      </div>
-      <div class="modal-stock-val" id="modalStockVal">—</div>
-    </div>
+    <div class="modal-stock" id="modalStock" style="display:none"></div>
 
     <div class="modal-variants" id="modalVariants" style="display:none">
       <div class="modal-variants-header">
@@ -1837,6 +1856,27 @@ function renderChips(){
   });
 }
 
+let stokFiltre = '';
+// Bir ürün hem satılabilir hem kaydırılabilir olabilir (farklı renkleri)
+function stokUyar(p, d){
+  const x = stokDurum(STOCK_MAP[p.code]);
+  return x.d !== 'bilinmiyor' && (d === 'yok' ? x.d === 'yok' : x.say[d] > 0);
+}
+function renderStokFiltre(list){
+  const el = document.getElementById('stokFiltre');
+  if(Object.keys(STOCK_MAP).length === 0){ el.innerHTML = ''; stokFiltre = ''; return; }
+  const n = {satilir:0, kayar:0, yok:0};
+  list.forEach(p => { for(const d in n) if(stokUyar(p, d)) n[d]++; });
+  el.innerHTML = '<span>Stok:</span>' + ['satilir','kayar','yok'].map(d =>
+    `<button type="button" class="stk-f ${d}" data-stok="${d}" aria-pressed="${stokFiltre===d}">${STOK_ETIKET[d]} <b>${n[d]}</b></button>`).join('');
+}
+document.getElementById('stokFiltre').addEventListener('click', e=>{
+  const b = e.target.closest('[data-stok]');
+  if(!b) return;
+  stokFiltre = stokFiltre === b.dataset.stok ? '' : b.dataset.stok;
+  render();
+});
+
 function render(){
   const raw = qEl.value;
   const matcher = buildMatcher(raw);
@@ -1847,6 +1887,8 @@ function render(){
       return matcher.test(p.name) || matcher.test(p.code);
     });
   }
+  renderStokFiltre(list);
+  if(stokFiltre) list = list.filter(p => stokUyar(p, stokFiltre));
   const MAX = 200;
   const shown = list.slice(0,MAX);
   countEl.textContent = list.length.toLocaleString('tr-TR');
@@ -1854,18 +1896,14 @@ function render(){
   if(list.length===0){
     resEl.innerHTML = `<div class="empty">
       <h3>Sonuç bulunamadı</h3>
-      <p>"${escapeHTML(raw)}" için bir eşleşme yok.<br>
+      <p>${stokFiltre ? `Bu aramada “${STOK_ETIKET[stokFiltre]}” durumunda ürün yok. Stok filtresini kaldırmayı deneyin.` : `"${escapeHTML(raw)}" için bir eşleşme yok.`}<br>
       Farklı bir arama deneyin veya <code>*</code> joker karakteri kullanın. Örn: <span class="kbd">estel*6*</span></p>
     </div>`;
     return;
   }
 
   resEl.innerHTML = shown.map((p,i)=>{
-    const stockInfo = STOCK_MAP[p.code];
-    const sLvl = getStockLevel(stockInfo);
-    const stockHtml = (Object.keys(STOCK_MAP).length > 0)
-      ? `<div class="stock-badge ${sLvl.level}"><span class="stock-dot"></span>${sLvl.level==='no-data'?'Stok yok bilgi':stockBadgeText(stockInfo)}</div>`
-      : '';
+    const stockHtml = Object.keys(STOCK_MAP).length > 0 ? stokSatiri(STOCK_MAP[p.code]) : '';
     return `
     <article class="card" data-id="${escapeHTML(p.id)}" style="animation-delay:${Math.min(i*15,400)}ms">
       <div class="card-cat">${escapeHTML(p.category)}</div>
@@ -1918,20 +1956,19 @@ function openModal(p){
   
   if(Object.keys(STOCK_MAP).length > 0){
     const stockInfo = STOCK_MAP[p.code];
-    const lvl = getStockLevel(stockInfo);
-    stockEl.style.display = 'flex';
-    stockEl.className = 'modal-stock ' + lvl.level;
-    document.getElementById('modalStockLabel').textContent = 'STOK DURUMU';
-    if(lvl.level === 'no-data'){
-      document.getElementById('modalStockSub').textContent = 'Bu ürün için SAP\'ta stok kaydı bulunamadı';
-      document.getElementById('modalStockVal').textContent = '—';
+    const x = stokDurum(stockInfo);
+    stockEl.style.display = 'block';
+    stockEl.className = 'modal-stock ' + x.d;
+    if(x.d === 'bilinmiyor'){
+      stockEl.innerHTML = 'Bu ürün için SAP dosyasında stok kaydı yok.';
       variantsEl.style.display = 'none';
     } else {
-      const varyantSayisi = stockInfo.varyantlar ? stockInfo.varyantlar.length : 0;
-      const sub = lvl.label + ' · Toplam (tüm renkler)' + 
-        (varyantSayisi > 1 ? ` · ${varyantSayisi} renk varyantı` : '');
-      document.getElementById('modalStockSub').textContent = sub;
-      document.getElementById('modalStockVal').textContent = lvl.value + ' adet';
+      const acik = x.d === 'satilir'
+        ? `${x.serbest} adet serbest, hemen satılabilir.${x.kayan ? ` Ayrıca ${x.kayan} adet kaydırılabilir.` : ''}`
+        : x.d === 'kayar'
+        ? `Depoda ${x.kayan} adet var ama hepsi başka siparişlere sözlü. Hakediş kaydırılabilir.`
+        : 'Depoda yok, kaydırılacak ürün de yok.';
+      stockEl.innerHTML = `<div class="ms-nums"><div>Stok miktarı<strong>${fmtAdet(x.stok)}</strong></div><div>Gerçek stok<strong class="${x.gercek<0?'eksi':''}">${fmtAdet(x.gercek)}</strong></div><b class="stk-tag">${STOK_ETIKET[x.d]}</b></div><p>${acik}</p>`;
       
       // Varyant listesini göster (sadece varyant varsa ve birden fazlaysa veya açıklama farklıysa)
       if(stockInfo.varyantlar && stockInfo.varyantlar.length > 0){
@@ -1939,7 +1976,9 @@ function openModal(p){
         const allMetins = stockInfo.varyantlar.map(v => v.metin || '').filter(m => m);
         const prefix = allMetins.length > 1 ? commonPrefix(allMetins) : '';
         
-        variantsList.innerHTML = stockInfo.varyantlar.map(v => {
+        const sira = {satilir:0, kayar:1, yok:2};
+        const sirali = [...stockInfo.varyantlar].sort((a,b)=> sira[tekDurum(a)]-sira[tekDurum(b)] || b.gercek-a.gercek || b.stok-a.stok);
+        variantsList.innerHTML = sirali.map(v => {
           let displayName = v.metin || v.sap;
           // Ortak prefix varsa onu çıkar
           if(prefix && v.metin && v.metin.startsWith(prefix)){
@@ -1950,21 +1989,17 @@ function openModal(p){
             displayName = extractVariantName(v.metin, p.name) || v.metin || v.sap;
           }
           
-          let level = 'no-data';
-          let label = '—';
-          if(v.gercek > 3){ level='in-stock'; label='STOKTA'; }
-          else if(v.gercek > 0){ level='low-stock'; label='AZ'; }
-          else { level='out-stock'; label='YOK'; }
-          
+          const d = tekDurum(v);
           return `
             <div class="variant-row">
               <div class="variant-info">
                 <div class="variant-name">${escapeHTML(displayName)}</div>
                 <div class="variant-sap">${escapeHTML(v.sap)}</div>
               </div>
-              <div class="variant-stock">
-                <div class="variant-stock-val ${level}">${v.gercek}</div>
-                <div class="variant-stock-label ${level}">${label}</div>
+              <div class="variant-nums ${d}">
+                <div>Stok<strong>${fmtAdet(v.stok)}</strong></div>
+                <div>Gerçek<strong class="${v.gercek<0?'eksi':''}">${fmtAdet(v.gercek)}</strong></div>
+                <b class="stk-tag">${STOK_ETIKET[d]}</b>
               </div>
             </div>
           `;
@@ -2079,21 +2114,9 @@ function renderCart(){
     // Stok bilgisi
     let stockHtml = '';
     if(Object.keys(STOCK_MAP).length > 0){
-      const stockInfo = STOCK_MAP[p.code];
-      const lvl = getStockLevel(stockInfo);
-      if(lvl.level !== 'no-data'){
-        const cls = lvl.level;
-        let lbl = '';
-        if(lvl.level === 'in-stock') lbl = `Stokta · ${lvl.value} adet`;
-        else if(lvl.level === 'low-stock') lbl = `Az stok · ${lvl.value} adet`;
-        else if(lvl.level === 'out-stock') lbl = lvl.value <= 0 ? `Stokta yok` : `Stokta yok · ${lvl.value}`;
-        // Talep edilen miktar stoktan fazlaysa ek uyarı
-        let warn = '';
-        if(lvl.value > 0 && it.qty > lvl.value){
-          warn = ` · <strong>talep ${it.qty} > stok ${lvl.value}</strong>`;
-        }
-        stockHtml = `<div class="cart-item-stock ${cls}"><span class="cs-dot"></span>${lbl}${warn}</div>`;
-      }
+      const x = stokDurum(STOCK_MAP[p.code]);
+      stockHtml = stokSatiri(STOCK_MAP[p.code]);
+      if(x.d === 'satilir' && it.qty > x.serbest) stockHtml += `<div class="stk-uyari">${it.qty} isteniyor, serbest ${x.serbest}</div>`;
     }
     return `
     <div class="cart-item">
@@ -2177,22 +2200,39 @@ const stockTotal = document.getElementById('stockTotal');
 let STOCK_MAP = {};
 let STOCK_META = null;
 
-// Stok seviyesi sınıflandırma (Gerçek Stoğu üzerinden)
-function getStockLevel(stockInfo){
-  if(!stockInfo) return {level:'no-data', label:'Stok bilgisi yok', value:null};
-  // Gerçek Stoğu kullanıyoruz - kullanılabilir stok
-  const real = stockInfo.gercek;
-  if(real == null) return {level:'no-data', label:'Stok bilgisi yok', value:null};
-  if(real <= 0) return {level:'out-stock', label:'Stokta yok', value:real};
-  if(real <= 3) return {level:'low-stock', label:'Az stok', value:real};
-  return {level:'in-stock', label:'Stokta', value:real};
+// Stok Miktarı = depodaki adet, Gerçek Stoğu = verilen sözler düşülünce kalan.
+//   satilir : gerçek > 0              → serbest ürün var
+//   kayar   : gerçek ≤ 0 ama stok > 0 → depoda var, hepsi sözlü; hakediş kaydırılabilir
+//   yok     : ikisi de yok
+const STOK_ETIKET = {satilir:'Satılabilir', kayar:'Kaydırılabilir', yok:'Yok', bilinmiyor:'Stok kaydı yok'};
+function tekDurum(v){ return v.gercek > 0 ? 'satilir' : v.stok > 0 ? 'kayar' : 'yok'; }
+// Ürün durumu renk renk hesaplanır: toplam eksi olsa da bir renk serbest olabilir
+function stokDurum(info){
+  if(!info) return {d:'bilinmiyor', etiket:STOK_ETIKET.bilinmiyor};
+  const v = info.varyantlar && info.varyantlar.length ? info.varyantlar : [info];
+  const say = {satilir:0, kayar:0, yok:0};
+  let serbest = 0, kayan = 0;
+  v.forEach(x => { const d = tekDurum(x); say[d]++; if(d==='satilir') serbest += x.gercek; if(d==='kayar') kayan += x.stok; });
+  const d = say.satilir ? 'satilir' : say.kayar ? 'kayar' : 'yok';
+  return {d, stok:info.stok, gercek:info.gercek, serbest, kayan, say, renk:v.length};
 }
-
-function stockBadgeText(stockInfo){
-  const lvl = getStockLevel(stockInfo);
-  if(lvl.level === 'no-data') return '—';
-  if(lvl.level === 'out-stock') return `${lvl.value} adet`;
-  return `${lvl.value} adet stok`;
+const fmtAdet = n => String(n).replace('-', '−');
+function stokSatiri(info){
+  const x = stokDurum(info);
+  if(x.d === 'bilinmiyor') return `<div class="stk bilinmiyor"><b class="stk-tag">${x.etiket}</b></div>`;
+  const tag = d => `<b class="stk-tag ${d}">${STOK_ETIKET[d]}${x.renk > 1 && d !== 'yok' ? ` (${x.say[d]}/${x.renk} renk)` : ''}</b>`;
+  const etiketler = x.d === 'yok' ? tag('yok') : ['satilir','kayar'].filter(d => x.say[d]).map(tag).join('');
+  return `<div class="stk"><span>Stok <strong>${fmtAdet(x.stok)}</strong></span><span>Gerçek <strong class="${x.gercek<0?'eksi':''}">${fmtAdet(x.gercek)}</strong></span>${etiketler}</div>`;
+}
+// SAP bazen eksiyi sona yazar ("21-") ya da metin gönderir
+function sapSayi(v){
+  if(typeof v === 'number') return v;
+  let t = String(v == null ? '' : v).trim();
+  if(!t) return 0;
+  const eksi = /-$/.test(t) || /^-/.test(t);
+  t = t.replace(/-/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',', '.');
+  const n = parseFloat(t);
+  return isNaN(n) ? 0 : (eksi ? -n : n);
 }
 
 // Varyant adından ana ürün ismini çıkar - sadece renk/varyant kısmını döndür
@@ -2358,6 +2398,9 @@ function processStockFile(file){
         urun_sinifi: header.findIndex(h => h === 'Ürün Sınıfı' || h === 'Urun Sinifi'),
       };
       
+      if(colIndex.stok_mik < 0 || colIndex.gercek < 0){
+        throw new Error('"Stok Miktarı" ve "Gerçek Stoğu" sütunları bulunamadı. SAP dosyasında ikisi de olmalı.');
+      }
       if(colIndex.urun_sinifi < 0){
         throw new Error('"Ürün Sınıfı" sütunu bulunamadı. SAP export\'unun doğru olduğundan emin olun.');
       }
@@ -2373,9 +2416,9 @@ function processStockFile(file){
         const codeStr = String(code).trim();
         if(!codeStr) continue;
         
-        const stok = Number(row[colIndex.stok_mik] || 0);
-        const gercek = Number(row[colIndex.gercek] || 0);
-        const bakiye = Number(row[colIndex.bakiye] || 0);
+        const stok = sapSayi(row[colIndex.stok_mik]);
+        const gercek = sapSayi(row[colIndex.gercek]);
+        const bakiye = sapSayi(row[colIndex.bakiye]);
         const sap = String(row[colIndex.sap_kod] || '').trim();
         const metin = String(row[colIndex.urun_metin] || '').trim();
         
