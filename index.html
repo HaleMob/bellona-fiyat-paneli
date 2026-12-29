@@ -1530,7 +1530,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-11</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-12</p>
       </div>
     </div>
     <div>
@@ -1563,14 +1563,13 @@ body::before{
     <div class="search-label">Arama</div>
     <div class="search-row">
       <div class="search-input-wrap">
-        <input id="q" class="search-input" type="text" placeholder="estel*6*, nadia gardırop, 22NAD..." autocomplete="off" autofocus>
+        <input id="q" class="search-input" type="text" placeholder="estella 6, nadia gardırop…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" autofocus>
         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       </div>
     </div>
     <div class="search-hint">
-      💡 <code>*</code> joker karakterini kullanabilirsiniz. Örneğin <code>estel*6*</code> yazarak
-      <strong>ESTELLA YATAK ODASI 6 KAPAKLI GARDIROP</strong> gibi ürünleri bulabilirsiniz.
-      <code>nadia*başlık</code>, <code>22NAD*</code> gibi desenler de çalışır.
+      Kelimeleri boşlukla yaz, sırası önemli değil. Örneğin <code>estella 6</code> yazınca
+      <strong>ESTELLA YATAK ODASI 6 KAPAKLI GARDIROP</strong> çıkar.
     </div>
     <div id="chips" class="filter-chips"></div>
     <div class="stk-filtre" id="stokFiltre"></div>
@@ -1845,19 +1844,29 @@ function escapeRegex(s){return s.replace(/[.+?^${}()|[\]\\]/g,'\\$&')}
 const HARF = {'İ':'I','ı':'I','i':'I','Ş':'S','ş':'S','Ğ':'G','ğ':'G','Ü':'U','ü':'U','Ö':'O','ö':'O','Ç':'C','ç':'C'};
 const sade = s => String(s||'').replace(/[İıiŞşĞğÜüÖöÇç]/g, c=>HARF[c]).toUpperCase();
 const olcu = s => s.replace(/(\d)\s*X\s*(?=\d)/g, '$1X'); // 90 x 200 = 90x200
-const desen = s => new RegExp(s.split('*').map(escapeRegex).join('.*'));
 
-function buildMatcher(query){
-  const q = olcu(sade(query).trim());
+// Boşlukla ayrılan her kelime geçmeli; * da boşluk sayılır.
+// tamSayi: "6" yalnızca 6'yı bulsun, 160'ı değil
+function buildMatcher(query, tamSayi){
+  const q = olcu(sade(query).replace(/\*/g, ' ').trim());
   if(!q) return null;
-  const tam = desen(q);
-  const kelimeler = q.split(/\s+/).map(desen); // sıra önemli değil, hepsi geçmeli
+  const bitisik = q.replace(/\s+/g, '');
+  const kelimeler = q.split(/\s+/).map(k => ({
+    ad: new RegExp((tamSayi && /^\d/.test(k) ? '(?:^|\\D)0*' : '') + escapeRegex(k) + (tamSayi && /\d$/.test(k) ? '(?!\\d)' : '')),
+    kod: /\d/.test(k) && /[A-Z]/.test(k) ? k : null
+  }));
   return p => {
-    const ad = olcu(sade(p.name));
-    if(tam.test(ad) || tam.test(sade(p.code))) return true;
-    const metin = ad + (p.category === 'Koltuk' ? ' KOLTUK' : '');
-    return kelimeler.every(k => k.test(metin));
+    const kod = sade(p.code);
+    if(bitisik.length > 2 && kod.includes(bitisik)) return true;
+    const ad = olcu(sade(p.name)) + (p.category === 'Koltuk' ? ' KOLTUK' : '');
+    return kelimeler.every(k => k.ad.test(ad) || (k.kod && kod.includes(k.kod)));
   };
+}
+function urunAra(list, query){
+  const m = buildMatcher(query, true);
+  if(!m) return list;
+  const tam = list.filter(m);
+  return tam.length ? tam : list.filter(buildMatcher(query)); // yazarken "16" → 160
 }
 
 function escapeHTML(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -1917,12 +1926,9 @@ document.getElementById('stokFiltre').addEventListener('click', e=>{
 
 function render(){
   const raw = qEl.value;
-  const matcher = buildMatcher(raw);
   let list = PRODUCTS;
   if(activeCat !== 'ALL') list = list.filter(p=>p.category===activeCat);
-  if(matcher){
-    list = list.filter(matcher);
-  }
+  list = urunAra(list, raw);
   renderStokFiltre(list);
   if(stokFiltre) list = list.filter(p => stokUyar(p, stokFiltre));
   const MAX = 200;
@@ -1933,7 +1939,7 @@ function render(){
     resEl.innerHTML = `<div class="empty">
       <h3>Sonuç bulunamadı</h3>
       <p>${stokFiltre ? `Bu aramada “${STOK_ETIKET[stokFiltre]}” durumunda ürün yok. Stok filtresini kaldırmayı deneyin.` : `"${escapeHTML(raw)}" için bir eşleşme yok.`}<br>
-      Farklı bir arama deneyin veya <code>*</code> joker karakteri kullanın. Örn: <span class="kbd">estel*6*</span></p>
+      Daha az kelimeyle deneyin. Örn: <span class="kbd">estella 6</span></p>
     </div>`;
     return;
   }
