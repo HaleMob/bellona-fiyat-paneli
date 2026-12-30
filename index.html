@@ -1277,6 +1277,11 @@ body::before{
 #offerDanisman{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:500 16px 'Inter',sans-serif;cursor:pointer}
 #offerDanisman:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
 #offerDanisman.error{border-color:var(--danger)}
+#tdetayPersonel{width:100%;max-width:220px;min-height:40px;padding:0 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:600 13px 'Inter',sans-serif;cursor:pointer}
+#tdetayBackdrop .durum-sec{width:100%;max-width:220px;min-width:0}
+#tdetayPersonel:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
+#tdetayPersonel:disabled{opacity:.55;cursor:wait}
+@media (max-width:720px){#tdetayPersonel{min-height:44px;font-size:16px}}
 .offer-danisman-not{margin-top:6px;font:400 12px/1.5 'Inter',sans-serif;color:var(--ink-dim)}
 .offer-form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
 .offer-form-error{
@@ -1534,7 +1539,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-13</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-14</p>
       </div>
     </div>
     <div>
@@ -2921,6 +2926,11 @@ async function danismanYukle(){
   }catch(e){ danismanlar.durum = danismanlar.liste.length ? 'var' : 'hata'; }
   danismanCiz();
 }
+function danismanSecenekleri(liste, ben){
+  const e = v => escapeHTML(String(v||''));
+  return [...new Set(liste.map(x => x.magaza))].map(m => `<optgroup label="${e(m)}">` +
+    liste.filter(x => x.magaza === m).map(x => `<option value="${e(x.username)}">${e(x.adSoyad)}${x.username === ben ? ' (kendim)' : ''}</option>`).join('') + '</optgroup>').join('');
+}
 function danismanCiz(ilk){
   const u = (getAuth()||{user:{}}).user, row = document.getElementById('offerDanismanRow'), not = document.getElementById('offerDanismanNot');
   row.style.display = yoneticiMi() ? '' : 'none';
@@ -2934,9 +2944,7 @@ function danismanCiz(ilk){
   let html = d.durum === 'var' ? '<option value="">Danışman seç</option>' : `<option value="">${d.durum === 'yukleniyor' ? 'Yükleniyor…' : d.durum === 'eski' ? '—' : 'Liste alınamadı'}</option>`;
   const liste = d.liste.slice();
   if(sahip && secili === sahip.kullanici && !liste.some(x => x.username === secili)) liste.push({username:sahip.kullanici, adSoyad:sahip.personel, magaza:sahip.magaza});
-  [...new Set(liste.map(x => x.magaza))].forEach(m => {
-    html += `<optgroup label="${e(m)}">` + liste.filter(x => x.magaza === m).map(x => `<option value="${e(x.username)}">${e(x.adSoyad)}${x.username === u.username ? ' (kendim)' : ''}</option>`).join('') + '</optgroup>';
-  });
+  html += danismanSecenekleri(liste, u.username);
   danismanEl.innerHTML = html;
   danismanEl.value = secili;
   if(danismanEl.selectedIndex < 0) danismanEl.value = '';
@@ -4011,7 +4019,7 @@ window.showTeklifDetay = function(i){
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;font-family:'Inter',sans-serif;font-size:12px">
             <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Tarih</div><div style="color:var(--ink)">${fmtTarih(t.tarih)}</div></div>
             <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Mağaza</div><div style="color:var(--ink)">${t.magaza||'—'}</div></div>
-            <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Personel</div><div style="color:var(--ink)">${t.personel||'—'}</div></div>
+            <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Satış danışmanı</div><div style="color:var(--ink)">${personelYetki(t) ? '<select id="tdetayPersonel" aria-label="Satış danışmanı"></select>' : t.personel||'—'}</div></div>
             <div><div style="color:var(--ink-mute);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px">Durum</div><div style="color:var(--ink);font-weight:600">${durumSec(t,i)}</div></div>
           </div>
 
@@ -4087,6 +4095,7 @@ window.showTeklifDetay = function(i){
       </div>
     </div>
   `);
+  personelBagla(t);
   document.getElementById('tdetayPdf').addEventListener('click', () => teklifPdf(t));
   const dDuz = document.getElementById('tdetayDuzenle');
   if(dDuz) dDuz.addEventListener('click', () => duzenlemeBaslat(t));
@@ -4277,6 +4286,48 @@ function duzenlemeBaslat(t){
   if(!kesin) showToast('Bu teklifte o günkü ürün fiyatları kayıtlı değil, bugünkü liste fiyatları geldi', 6000);
 }
 document.getElementById('duzenBirak').addEventListener('click', ()=>{ duzenlemeBitir(); closeCart(); showToast('Düzenleme bırakıldı, teklif değişmedi'); });
+
+// ---- Teklifin satış danışmanını detay ekranından değiştirme (admin, şef) ----
+const personelYetki = t => yoneticiMi() && durumYetki(t);
+function personelDoldur(t){
+  const el = document.getElementById('tdetayPersonel');
+  if(!el || el.disabled) return;
+  const h = t._ham;
+  el.innerHTML = `<option value="">${escapeHTML(String(h.personel||'Danışman seç'))}</option>` +
+    danismanSecenekleri(danismanlar.liste.filter(x => x.username !== h.kullanici), getAuth().user.username);
+}
+function personelBagla(t){
+  const el = document.getElementById('tdetayPersonel');
+  if(!el) return;
+  personelDoldur(t);
+  if(danismanlar.durum !== 'var' || !danismanlar.liste.length) danismanYukle().then(() => { if(document.getElementById('tdetayPersonel') === el) personelDoldur(t); });
+  el.addEventListener('change', async () => {
+    const yeniKim = el.value, ad = el.selectedOptions[0].text.replace(' (kendim)', ''), a = getAuth();
+    if(!yeniKim) return;
+    if(!confirm(`Bu teklif ${ad} adına geçsin mi?`)){ el.value = ''; return; }
+    if(!a){ el.value = ''; showToast('Oturum süresi dolmuş, tekrar giriş yap', 5000); return; }
+    el.disabled = true;
+    let hata = '';
+    try{
+      // Başkası bu arada düzenlediyse üstüne eski bilgi yazılmasın: kaydın son halini al
+      const liste = await apiCall({action:'getTeklifLogs', token:a.token});
+      const son = liste.ok && liste.teklifler.find(x => ayniTeklif(x, t._key));
+      if(!liste.ok) hata = liste.error === 'auth_required' ? 'Oturum süresi dolmuş, tekrar giriş yap' : 'Değiştirilemedi, tekrar dene';
+      else if(!son) hata = 'Teklif bulunamadı, silinmiş olabilir';
+      else {
+        const {gecmis, durum, tarih, kayitZamani, kullanici, personel, magaza, ...yeni} = son;
+        const res = await apiCall({action:'teklifDuzenle', token:a.token, kayit:{kayitZamani, tarih, kullanici, musteriAd:son.musteriAd}, yeni:{...yeni, danisman:yeniKim}});
+        if(!res.ok) hata = res.error === 'yetkisiz' ? 'Bu teklifi değiştirme yetkin yok' : res.error === 'danisman_gecersiz' ? 'Bu danışman seçilemiyor, listeden başka birini seç' : 'Değiştirilemedi: ' + (res.msg || res.error || '');
+      }
+    }catch(err){ hata = 'Değiştirilemedi, bağlantıyı kontrol et'; }
+    if(hata){ el.disabled = false; el.value = ''; showToast(hata, 5000); return; }
+    showToast(`Teklif ${ad} adına geçti`, 3500);
+    if(document.getElementById('tdetayPersonel') !== el) return; // ekran bu arada kapatıldı
+    await showTeklifLogModal('');
+    const i = (window.__currentTeklifler || []).findIndex(x => ayniTeklif(x._key, t._key));
+    if(i >= 0 && document.getElementById('tlogBackdrop')) showTeklifDetay(i);
+  });
+}
 
 const ayniTeklif = (x, y) => x.kayitZamani === y.kayitZamani && x.tarih === y.tarih;
 async function teklifGuncelle(offerData){
