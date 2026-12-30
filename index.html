@@ -1552,7 +1552,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-15</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-16</p>
       </div>
     </div>
     <div>
@@ -4041,8 +4041,9 @@ window.showTeklifDetay = function(i){
           <div class="tdetay-is">
             ${durumYetki(t) ? '<button type="button" id="tdetayDuzenle">Teklifi düzenle</button>' : ''}
             <button type="button" id="tdetayPdf">PDF indir</button>
-            <button type="button" id="sapKopya">SAP'ye kopyala</button>
-            <button type="button" id="sapKopyaKod">Yalnızca kodları kopyala</button>
+            <button type="button" id="sapKopya">SAP kodlarını kopyala</button>
+            <button type="button" id="sapKopyaAdet">Adetleri kopyala</button>
+            <button type="button" id="sapKopyaHepsi">Kod ve adet birlikte</button>
           </div>
           <p class="sap-not" id="sapNot"></p>
 
@@ -4317,22 +4318,32 @@ async function panoyaYaz(metin){
   let ok = false; try{ ok = document.execCommand('copy'); }catch(err){}
   t.remove(); return ok;
 }
-async function sapKopyala(t, adetli){
-  const L = sapSatirlari(t._ham), dolu = L.filter(x => x.sap), eksik = L.length - dolu.length;
+// SAP "Satış Siparişi oluştur" tablosu: Malzeme | Tanım | ÜY | Depo | Sip.Miktar
+const SAP_KOPYA = {
+  kod:  {satir: (k,n) => k,                  yer: 'ilk Malzeme hücresine'},
+  adet: {satir: (k,n) => String(n),          yer: 'ilk Sip.Miktar hücresine'},
+  hepsi:{satir: (k,n) => k + '\t\t\t\t' + n, yer: 'ilk Malzeme hücresine'}
+};
+const SAP_EKRAN_SATIR = 16; // SAP tablosunda aynı anda görünen satır
+async function sapKopyala(t, tur){
+  const L = sapSatirlari(t._ham), dolu = L.filter(x => x.sap), eksik = L.length - dolu.length, K = SAP_KOPYA[tur];
   if(!dolu.length){ showToast('Kopyalanacak SAP kodu yok, önce ürünlerin rengini seç', 5000); return; }
-  const ok = await panoyaYaz(dolu.flatMap(x => x.sap.split(' ').map(k => adetli ? k + '\t' + x.adet : k)).join('\r\n'));
-  showToast(!ok ? 'Kopyalanamadı, tarayıcı izin vermedi' : eksik ? `${dolu.length} ürün kopyalandı. ${eksik} ürünün SAP kodu eksik, onlar kopyada YOK` : `${dolu.length} ürün kopyalandı, SAP'de ilk Malzeme hücresine yapıştır`, eksik || !ok ? 7000 : 4000);
+  const satir = dolu.flatMap(x => x.sap.split(' ').map(k => K.satir(k, x.adet)));
+  const ok = await panoyaYaz(satir.join('\r\n'));
+  const uyari = (eksik ? ` ${eksik} ürünün SAP kodu eksik, kopyada YOK.` : '') + (satir.length > SAP_EKRAN_SATIR ? ` ${satir.length} satır var, SAP ekrana sığmayanları almayabilir.` : '');
+  showToast(!ok ? 'Kopyalanamadı, tarayıcı izin vermedi' : `${satir.length} ${tur === 'adet' ? 'adet' : 'satır'} kopyalandı, SAP'de ${K.yer} yapıştır.${uyari}`, !ok || uyari ? 8000 : 4500);
 }
 function sapYenile(t){
   const L = sapSatirlari(t._ham), eksik = L.filter(x => !x.sap).length, b = document.getElementById('sapKopya'), n = document.getElementById('sapNot');
-  if(b) b.textContent = `SAP'ye kopyala (${L.length - eksik}/${L.length})`;
+  if(b) b.textContent = `SAP kodlarını kopyala (${L.length - eksik}/${L.length})`;
   if(n) n.textContent = eksik ? `${eksik} üründe renk ya da tam kod seçilmedi. Seçilmeyenler SAP kopyasına girmez.` : 'Bütün ürünlerin SAP kodu hazır.';
 }
 function sapBagla(t){
   const kutu = document.getElementById('tdetayBackdrop'), L = sapSatirlari(t._ham);
   sapYenile(t);
-  document.getElementById('sapKopya').addEventListener('click', () => sapKopyala(t, true));
-  document.getElementById('sapKopyaKod').addEventListener('click', () => sapKopyala(t, false));
+  document.getElementById('sapKopya').addEventListener('click', () => sapKopyala(t, 'kod'));
+  document.getElementById('sapKopyaAdet').addEventListener('click', () => sapKopyala(t, 'adet'));
+  document.getElementById('sapKopyaHepsi').addEventListener('click', () => sapKopyala(t, 'hepsi'));
   kutu.addEventListener('change', async ev => {
     const alan = ev.target.closest('[data-sap]');
     if(!alan) return;
