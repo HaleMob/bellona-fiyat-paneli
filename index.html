@@ -1274,6 +1274,10 @@ body::before{
   color:var(--ink-dim);margin-bottom:6px;letter-spacing:0;text-transform:none;
 }
 .offer-form-row input,.offer-form-row-2 input{width:100%}
+#offerDanisman{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:500 16px 'Inter',sans-serif;cursor:pointer}
+#offerDanisman:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
+#offerDanisman.error{border-color:var(--danger)}
+.offer-danisman-not{margin-top:6px;font:400 12px/1.5 'Inter',sans-serif;color:var(--ink-dim)}
 .offer-form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
 .offer-form-error{
   display:none;
@@ -1530,7 +1534,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-12</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-13</p>
       </div>
     </div>
     <div>
@@ -1739,6 +1743,12 @@ body::before{
     </div>
 
     <div class="offer-modal-body">
+      <div class="offer-form-row" id="offerDanismanRow" style="display:none">
+        <label for="offerDanisman">Satış danışmanı</label>
+        <select id="offerDanisman"></select>
+        <div class="offer-danisman-not" id="offerDanismanNot"></div>
+        <div class="offer-form-error" id="offerDanismanError"></div>
+      </div>
       <div class="offer-form-row-2">
         <div>
           <label for="offerName">Ad</label>
@@ -2755,6 +2765,9 @@ document.getElementById('offerBtn').addEventListener('click',()=>{
   }
   document.getElementById('offerUst').textContent = duzenleme ? 'Teklifi Düzenle' : 'Teklif Hazırla';
   document.getElementById('offerSaveYazi').textContent = duzenleme ? 'Değişikliği kaydet' : 'Kaydet';
+  danismanHata('');
+  danismanCiz(true);
+  danismanYukle();
   // Hata mesajlarını kapat
   ['offerName','offerSurname','offerPhone','offerCustomPrice','offerRatio'].forEach(id=>{
     const el = document.getElementById(id+'Error'); if(el) el.classList.remove('show');
@@ -2767,7 +2780,7 @@ document.getElementById('offerBtn').addEventListener('click',()=>{
   closeCart();
   offerModal.classList.add('open');
   document.body.style.overflow = 'hidden';
-  setTimeout(()=>offerNameEl.focus(), 100);
+  setTimeout(()=>{ if(!(yoneticiMi() && !danismanEl.value)) offerNameEl.focus(); }, 100);
 });
 
 let offerFromCart = false;
@@ -2882,6 +2895,70 @@ offerCustomPriceEl.addEventListener('blur', e=>{
   updateOfferPreview();
 });
 
+// ===== SATIŞ DANIŞMANI SEÇİMİ =====
+// Admin danışman seçmek zorunda; şef kendi adına da kaydedebilir; satışçıda alan görünmez.
+// durum: yukleniyor | var | hata | eski (Apps Script güncellenmemiş)
+const DANISMAN_KEY = 'bellona_danisman_v1';
+const danismanEl = document.getElementById('offerDanisman');
+let danismanlar = {durum:'', kim:'', liste:[], yonetici:[]};
+let danismanElle = false; // seçim elle yapıldıysa liste yenilenince korunur
+const yoneticiMi = () => ['admin','sef'].includes(((getAuth()||{user:{}}).user||{}).rol);
+async function danismanYukle(){
+  const a = getAuth();
+  if(!a || !yoneticiMi()) return;
+  const kim = a.user.username;
+  if(danismanlar.kim !== kim){
+    danismanlar = {durum:'yukleniyor', kim, liste:[], yonetici:[]};
+    try{ const c = JSON.parse(localStorage.getItem(DANISMAN_KEY)); if(c && c.kim === kim) danismanlar = {...c, durum:'var'}; }catch(e){}
+  } else if(danismanlar.durum !== 'var') danismanlar.durum = 'yukleniyor';
+  danismanCiz();
+  try{
+    const res = await apiCall({action:'danismanlar', token:a.token});
+    if(res.ok){
+      danismanlar = {durum:'var', kim, liste:res.danismanlar, yonetici:res.yoneticiler || []};
+      try{ localStorage.setItem(DANISMAN_KEY, JSON.stringify(danismanlar)); }catch(e){}
+    } else danismanlar.durum = res.error === 'unknown_action' ? 'eski' : danismanlar.liste.length ? 'var' : 'hata';
+  }catch(e){ danismanlar.durum = danismanlar.liste.length ? 'var' : 'hata'; }
+  danismanCiz();
+}
+function danismanCiz(ilk){
+  const u = (getAuth()||{user:{}}).user, row = document.getElementById('offerDanismanRow'), not = document.getElementById('offerDanismanNot');
+  row.style.display = yoneticiMi() ? '' : 'none';
+  if(!yoneticiMi()) return;
+  const d = danismanlar, e = v => escapeHTML(String(v||''));
+  const sahip = duzenleme ? duzenleme.t._ham : null;
+  if(ilk) danismanElle = false;
+  const yonetimin = k => k === u.username ? u.rol === 'admin' : d.yonetici.includes(k);
+  const varsayilan = sahip ? (yonetimin(sahip.kullanici) ? '' : sahip.kullanici) : u.rol === 'sef' ? u.username : '';
+  const secili = danismanElle ? danismanEl.value : varsayilan;
+  let html = d.durum === 'var' ? '<option value="">Danışman seç</option>' : `<option value="">${d.durum === 'yukleniyor' ? 'Yükleniyor…' : d.durum === 'eski' ? '—' : 'Liste alınamadı'}</option>`;
+  const liste = d.liste.slice();
+  if(sahip && secili === sahip.kullanici && !liste.some(x => x.username === secili)) liste.push({username:sahip.kullanici, adSoyad:sahip.personel, magaza:sahip.magaza});
+  [...new Set(liste.map(x => x.magaza))].forEach(m => {
+    html += `<optgroup label="${e(m)}">` + liste.filter(x => x.magaza === m).map(x => `<option value="${e(x.username)}">${e(x.adSoyad)}${x.username === u.username ? ' (kendim)' : ''}</option>`).join('') + '</optgroup>';
+  });
+  danismanEl.innerHTML = html;
+  danismanEl.value = secili;
+  if(danismanEl.selectedIndex < 0) danismanEl.value = '';
+  danismanEl.disabled = d.durum === 'eski';
+  not.textContent = d.durum === 'eski' ? 'Danışman seçimi için Apps Script güncellenmeli. Şimdilik teklif senin adına kaydedilir.' : 'Teklif bu danışmanın sayfasında görünür.';
+}
+danismanEl.addEventListener('change', () => { danismanElle = true; danismanHata(''); });
+function danismanHata(m){
+  const el = document.getElementById('offerDanismanError');
+  el.textContent = m; el.classList.toggle('show', !!m); danismanEl.classList.toggle('error', !!m);
+}
+function danismanUygun(){
+  danismanHata('');
+  if(!yoneticiMi() || danismanlar.durum === 'eski' || danismanEl.value) return true;
+  if(danismanlar.durum === 'yukleniyor') danismanHata('Danışman listesi yükleniyor, birkaç saniye bekle');
+  else if(danismanlar.durum === 'hata'){ danismanHata('Danışman listesi alınamadı. Yeniden deneniyor, bağlantını kontrol et'); danismanYukle(); }
+  else danismanHata('Satış danışmanı seç');
+  danismanEl.scrollIntoView({block:'center'});
+  return false;
+}
+setTimeout(danismanYukle, 1500);
+
 document.getElementById('offerSave').addEventListener('click', () => offerKaydet(false));
 document.getElementById('offerSavePdf').addEventListener('click', () => offerKaydet(true));
 async function offerKaydet(pdfIndir){
@@ -2937,6 +3014,7 @@ async function offerKaydet(pdfIndir){
       document.getElementById('offerCustomPriceError').classList.remove('show');
     }
   }
+  if(!danismanUygun()) valid = false;
   if(!valid || customPrice == null) return;
 
   const titleName = toTitleCase(name);
@@ -2950,6 +3028,7 @@ async function offerKaydet(pdfIndir){
     customPrice: Math.round(customPrice * 100) / 100,
     customNote: notesTextarea.value.trim(),
     filename: filename,
+    danisman: yoneticiMi() && danismanlar.durum !== 'eski' ? danismanEl.value : '',
   };
   if(duzenleme) return teklifGuncelle(offerData);
   if(pdfIndir){
@@ -4071,7 +4150,7 @@ async function sendLogRow(row){
   try {
     const res = await apiCall({action:'teklifLog', token:a.token, ...row});
     if(!res.ok) throw new Error(res.error||'log hatası');
-    return true;
+    return res;
   } catch(e){
     console.warn('Log gönderilemedi:', e);
     const q = getLogQueue(); q.push(row); setLogQueue(q);
@@ -4097,7 +4176,7 @@ async function flushLogQueue(){
 setTimeout(flushLogQueue, 2000);
 window.addEventListener('online', flushLogQueue);
 
-function teklifSatiri({customerName, customerPhone, customPrice, customNote, filename}){
+function teklifSatiri({customerName, customerPhone, customPrice, customNote, filename, danisman}){
   const items = [...cart.values()];
   const sumCash = items.reduce((s,it)=>s + (it.product.cash!=null?it.product.cash:it.product.price)*it.qty, 0);
   const sumInst = items.reduce((s,it)=>s + it.product.price*it.qty, 0);
@@ -4118,6 +4197,7 @@ function teklifSatiri({customerName, customerPhone, customPrice, customNote, fil
     indirimYuzde: Math.round(discountPct * 100) / 100,
     notlar: customNote || '',
     durum: 'Takipte',
+    ...(danisman ? {danisman} : {}),
     dosyaAdi: filename,
     birimFiyatlar: JSON.stringify(items.map(it=>it.product.price)),
     birimPesin: JSON.stringify(items.map(it=>it.product.cash!=null?it.product.cash:it.product.price)),
@@ -4127,7 +4207,8 @@ function teklifSatiri({customerName, customerPhone, customPrice, customNote, fil
 function logTeklif(offerData){
   showToast('Teklif kaydediliyor…', 15000);
   sendLogRow(teklifSatiri(offerData)).then(ok=>{
-    if(ok) showToast('Teklif kaydedildi');
+    if(ok && offerData.danisman && !ok.personel) showToast('Teklif senin adına kaydedildi, danışman seçimi için Apps Script güncellenmeli', 6000);
+    else if(ok) showToast(offerData.danisman ? 'Teklif kaydedildi: ' + ok.personel : 'Teklif kaydedildi', 3500);
     else if(!getAuth()) showToast('Teklif bu cihazda bekliyor, giriş yapınca kaydedilecek', 6000);
     else showToast('Teklif gönderilemedi, bu cihazda bekliyor. Panel yeniden açılınca gönderilecek', 6000);
   });
@@ -4197,7 +4278,7 @@ function duzenlemeBaslat(t){
 }
 document.getElementById('duzenBirak').addEventListener('click', ()=>{ duzenlemeBitir(); closeCart(); showToast('Düzenleme bırakıldı, teklif değişmedi'); });
 
-const ayniTeklif = (x, y) => x.kayitZamani === y.kayitZamani && x.tarih === y.tarih && x.kullanici === y.kullanici;
+const ayniTeklif = (x, y) => x.kayitZamani === y.kayitZamani && x.tarih === y.tarih;
 async function teklifGuncelle(offerData){
   const a = getAuth(), t = duzenleme.t;
   if(!a){ showToast('Oturum süresi dolmuş, tekrar giriş yap', 5000); return; }
@@ -4208,7 +4289,7 @@ async function teklifGuncelle(offerData){
     const yeni = teklifSatiri(offerData);
     delete yeni.tarih; delete yeni.durum;
     res = await apiCall({action:'teklifDuzenle', token:a.token, kayit:t._key, yeni});
-    if(!res.ok) hata = res.error === 'unknown_action' ? 'Düzenleme için Apps Script güncellenmeli' : res.error === 'auth_required' ? 'Oturum süresi dolmuş, tekrar giriş yap' : res.error === 'yetkisiz' ? 'Bu teklifi düzenleme yetkin yok' : res.error === 'kayit_yok' ? 'Teklif bulunamadı, silinmiş olabilir' : 'Kaydedilemedi: ' + (res.msg || res.error || '');
+    if(!res.ok) hata = res.error === 'unknown_action' ? 'Düzenleme için Apps Script güncellenmeli' : res.error === 'auth_required' ? 'Oturum süresi dolmuş, tekrar giriş yap' : res.error === 'yetkisiz' ? 'Bu teklifi düzenleme yetkin yok' : res.error === 'danisman_gecersiz' ? 'Bu danışman seçilemiyor, listeden başka birini seç' : res.error === 'kayit_yok' ? 'Teklif bulunamadı, silinmiş olabilir' : 'Kaydedilemedi: ' + (res.msg || res.error || '');
   }catch(err){ hata = 'Kaydedilemedi, bağlantıyı kontrol et'; }
   btn.disabled = false; yazi.textContent = 'Değişikliği kaydet';
   if(hata){ showToast(hata, 5000); return; }
@@ -4230,7 +4311,7 @@ function teklifFarki(once, sonra){
   if(Math.abs((Number(once.listeFiyati9Tx)||0) - (Number(sonra.listeFiyati9Tx)||0)) >= .01) L.push(`Liste: ${tl(once.listeFiyati9Tx)} → ${tl(sonra.listeFiyati9Tx)}`);
   y.forEach((v,k)=>{ if(!o.has(k)) L.push(`Eklendi: ${e(v.ad)} (${v.n} adet)`); else if(o.get(k).n !== v.n) L.push(`Adet: ${e(v.ad)} ${o.get(k).n} → ${v.n}`); });
   o.forEach((v,k)=>{ if(!y.has(k)) L.push(`Çıkarıldı: ${e(v.ad)} (${v.n} adet)`); });
-  [['musteriAd','Müşteri'],['musteriTel','Telefon'],['notlar','Not']].forEach(([k,b])=>{ if(String(once[k]||'') !== String(sonra[k]||'')) L.push(`${b}: ${e(once[k])} → ${e(sonra[k])}`); });
+  [['personel','Satış danışmanı'],['musteriAd','Müşteri'],['musteriTel','Telefon'],['notlar','Not']].forEach(([k,b])=>{ if(String(once[k]||'') !== String(sonra[k]||'')) L.push(`${b}: ${e(once[k])} → ${e(sonra[k])}`); });
   return L;
 }
 function gecmisHTML(h){
@@ -4242,7 +4323,7 @@ function gecmisHTML(h){
     return `<div class="gecmis-kayit"><p>${fmtTarih(x.degisiklikZamani)}, ${e(x.degistiren)} değiştirdi</p>
       <ul>${fark.map(f=>`<li>${f}</li>`).join('')}</ul>
       <details><summary>Bu değişiklikten önceki hali</summary><dl>
-        <dt>Müşteri</dt><dd>${e(x.musteriAd)}</dd><dt>Telefon</dt><dd>${e(x.musteriTel)}</dd>
+        <dt>Danışman</dt><dd>${e(x.personel)}</dd><dt>Müşteri</dt><dd>${e(x.musteriAd)}</dd><dt>Telefon</dt><dd>${e(x.musteriTel)}</dd>
         <dt>Ürünler</dt><dd>${adlar.map((n,j)=>`${e(adet[j])} × ${e(n)}`).join('<br>')}</dd>
         <dt>Liste</dt><dd>${fmtTR(Number(x.listeFiyati9Tx)||0)} ₺</dd>
         <dt>Teklif</dt><dd><strong>${fmtTR(Number(x.teklifFiyati)||0)} ₺</strong> (%${(Number(x.indirimYuzde)||0).toFixed(1).replace('.',',')})</dd>
