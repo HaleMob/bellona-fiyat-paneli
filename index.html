@@ -1277,6 +1277,19 @@ body::before{
 #offerDanisman{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font:500 16px 'Inter',sans-serif;cursor:pointer}
 #offerDanisman:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
 #offerDanisman.error{border-color:var(--danger)}
+.sap-kod{margin-top:8px;font:500 12px/1.4 'Inter',sans-serif;color:var(--ink-dim)}
+.sap-kod select,.sap-kod input{width:100%;min-height:40px;padding:0 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:500 13px 'Inter',sans-serif}
+.sap-kod.eksik select,.sap-kod.eksik input{border-color:#c98a1b;background:#fff9ec}
+.sap-kod select:focus-visible,.sap-kod input:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
+.sap-kod input{margin-top:6px;text-transform:uppercase}
+.sap-kod b{display:block;margin-top:4px;font:600 12px 'JetBrains Mono',monospace;color:var(--bellona-dark);overflow-wrap:anywhere}
+.sap-not{margin:-8px 0 18px;font:400 12.5px/1.5 'Inter',sans-serif;color:var(--ink-dim)}
+.mkod{display:none}
+@media (max-width:720px){
+  .tdetay-urun th:nth-child(2),.tdetay-urun tbody td:nth-child(2):not([colspan]){display:none}
+  .tdetay-urun .mkod{display:block;margin-bottom:2px;font:600 11.5px 'JetBrains Mono',monospace;color:var(--bellona-dark)}
+}
+@media (max-width:720px){.sap-kod select,.sap-kod input{min-height:44px;font-size:16px}}
 #tdetayPersonel{width:100%;max-width:220px;min-height:40px;padding:0 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:600 13px 'Inter',sans-serif;cursor:pointer}
 #tdetayBackdrop .durum-sec{width:100%;max-width:220px;min-width:0}
 #tdetayPersonel:focus-visible{outline:2px solid var(--bellona);outline-offset:1px}
@@ -1382,12 +1395,12 @@ body::before{
 .toast{
   position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
   background:var(--ink);color:#fff;
-  padding:11px 20px;border-radius:999px;
+  padding:11px 20px;border-radius:22px;
   font-size:13px;font-weight:500;line-height:1.3;
   box-shadow:var(--shadow-lg);
   opacity:0;pointer-events:none;transition:all .25s;
   z-index:500;max-width:min(420px,90vw);
-  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:8px;width:max-content;
 }
 .toast svg{width:16px;height:16px;flex-shrink:0;color:#86D3B3}
 .toast span{overflow:hidden;text-overflow:ellipsis}
@@ -1539,7 +1552,7 @@ body::before{
       <div class="bellona-wordmark"><span class="bw-name">BELLONA</span></div>
       <div class="brand-text">
         <h1>Fiyat <em>Paneli</em></h1>
-        <p>Bayi fiyat listesi · Sürüm 26.12-14</p>
+        <p>Bayi fiyat listesi · Sürüm 26.12-15</p>
       </div>
     </div>
     <div>
@@ -2785,7 +2798,7 @@ document.getElementById('offerBtn').addEventListener('click',()=>{
   closeCart();
   offerModal.classList.add('open');
   document.body.style.overflow = 'hidden';
-  setTimeout(()=>{ if(!(yoneticiMi() && !danismanEl.value)) offerNameEl.focus(); }, 100);
+  setTimeout(()=>{ if(!(yoneticiMi() && !danismanEl.value) && !document.getElementById('offerModal').contains(document.activeElement)) offerNameEl.focus(); }, 100);
 });
 
 let offerFromCart = false;
@@ -3997,6 +4010,8 @@ window.showTeklifDetay = function(i){
   const pct = teklif > 0 ? ((liste/teklif) - 1) * 100 : 0;
   const ratio = teklif > 0 ? liste/teklif : 0;
 
+  const sapL = sapSatirlari(t._ham);
+
   // Mevcut varsa kaldır
   const exists = document.getElementById('tdetayBackdrop');
   if(exists) exists.remove();
@@ -4026,14 +4041,17 @@ window.showTeklifDetay = function(i){
           <div class="tdetay-is">
             ${durumYetki(t) ? '<button type="button" id="tdetayDuzenle">Teklifi düzenle</button>' : ''}
             <button type="button" id="tdetayPdf">PDF indir</button>
+            <button type="button" id="sapKopya">SAP'ye kopyala</button>
+            <button type="button" id="sapKopyaKod">Yalnızca kodları kopyala</button>
           </div>
+          <p class="sap-not" id="sapNot"></p>
 
           <!-- Ürün listesi -->
           <div style="font-family:'Inter',sans-serif;font-weight:600;font-size:12px;color:var(--ink);margin-bottom:8px">
             Teklife Dahil Ürünler · ${kodlar.length} kalem · ${toplamAdet} adet
           </div>
           <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:18px">
-            <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+            <table class="tdetay-urun" style="width:100%;border-collapse:collapse;font-size:12.5px">
               <thead>
                 <tr style="background:var(--bg-2);text-align:left;font-family:'Inter',sans-serif;font-weight:600;color:var(--ink-dim);font-size:11px">
                   <th style="padding:9px 12px;width:36px">#</th>
@@ -4049,7 +4067,7 @@ window.showTeklifDetay = function(i){
                     <tr style="border-top:1px solid var(--line)">
                       <td style="padding:9px 12px;color:var(--ink-mute);font-variant-numeric:tabular-nums">${j+1}</td>
                       <td style="padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;color:var(--bellona-dark)">${k}</td>
-                      <td style="padding:9px 12px">${(adlar[j]||'—').replace(/</g,'&lt;')}</td>
+                      <td style="padding:9px 12px"><small class="mkod">${k}</small>${(adlar[j]||'—').replace(/</g,'&lt;')}${sapL[j] ? sapAlanHTML(sapL[j], j, durumYetki(t)) : ''}</td>
                       <td style="padding:9px 12px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600">${adetler[j]||'—'}</td>
                     </tr>
                   `).join('')
@@ -4096,6 +4114,7 @@ window.showTeklifDetay = function(i){
     </div>
   `);
   personelBagla(t);
+  sapBagla(t);
   document.getElementById('tdetayPdf').addEventListener('click', () => teklifPdf(t));
   const dDuz = document.getElementById('tdetayDuzenle');
   if(dDuz) dDuz.addEventListener('click', () => duzenlemeBaslat(t));
@@ -4258,6 +4277,96 @@ function teklifPdf(t){
   }catch(err){ console.error(err); showToast('PDF oluşturulamadı: ' + err.message, 5000); }
 }
 
+// ============== SAP'YE YAPIŞTIR ==============
+// Her satırın tam malzeme kodu: kayıtlı seçim > tek ve renksiz kod > elle seçim.
+const SAP_KOD_RE = /^[0-9A-Z]{5,40}( [0-9A-Z]{5,40}){0,9}$/; // set parçaları boşlukla ayrılır
+function sapSecimleri(h){
+  try{ const x = JSON.parse(h.sapKodlari || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; }catch(e){ return {}; }
+}
+function sapVaryantlar(kod){ const x = STOCK_MAP[kod]; return x ? (x.varyantlar || []).filter(v => v.sap) : []; }
+function sapKodu(kod, secim){
+  if(secim[kod]) return secim[kod];
+  if(/^27[0-9A-Z]{14}$/.test(kod)) return kod; // yataklarda liste kodu SAP'taki tam kodun kendisi
+  const v = sapVaryantlar(kod);
+  // Kumaş taşımayan (22…) ve tek kaydı olan ürün; kumaşlılarda başka renk de olabilir, elle seçilir
+  return v.length === 1 && /^22/.test(kod) && !/[-/]0[A-Z0-9]{3}-/.test(v[0].metin) ? v[0].sap : '';
+}
+function sapSatirlari(h){
+  const kod = parcala(h.urunKodlari), ad = parcala(h.urunAdlari), adet = parcala(h.adetler), secim = sapSecimleri(h);
+  return kod.map((k,i) => ({kod:k, ad:ad[i]||k, adet:parseInt(adet[i],10)||1, sap:k ? sapKodu(k, secim) : ''})).filter(x => x.kod);
+}
+function sapRenk(metin, ad){
+  const m = String(metin||'').replace(/\u00a0/g,' ').replace(/\/+$/,'').trim(), i = m.search(/[-/]/);
+  return (i > 0 && i < m.length - 2 ? m.slice(i + 1) : m) || ad;
+}
+function sapAlanHTML(x, j, yetki){
+  const e = v => escapeHTML(String(v||'')), v = sapVaryantlar(x.kod);
+  if(!yetki) return x.sap && x.sap !== x.kod ? `<div class="sap-kod"><b>${e(x.sap)}</b></div>` : '';
+  if(x.sap === x.kod) return '';
+  const listede = v.some(y => y.sap === x.sap), elle = x.sap && !listede;
+  return `<div class="sap-kod${x.sap ? '' : ' eksik'}" data-sap="${j}">` + (v.length ? `<select aria-label="${e(x.ad)} rengi">
+      <option value="">Renk seç</option>` + v.map(y => `<option value="${e(y.sap)}"${y.sap === x.sap ? ' selected' : ''}>${e(sapRenk(y.metin, x.ad))} (gerçek stok ${fmtAdet(y.gercek)})</option>`).join('') +
+      `<option value="*"${elle ? ' selected' : ''}>Başka renk, kodu elle yaz</option></select>` : '') +
+    `<input type="text" placeholder="SAP tam kodu (birden fazlaysa boşlukla)" aria-label="${e(x.ad)} SAP tam kodu" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${elle ? e(x.sap) : ''}"${v.length && !elle ? ' hidden' : ''}>` +
+    (x.sap ? `<b>${e(x.sap)}</b>` : '') + '</div>';
+}
+async function panoyaYaz(metin){
+  try{ await navigator.clipboard.writeText(metin); return true; }catch(err){}
+  const t = document.createElement('textarea');
+  t.value = metin; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(t); t.select();
+  let ok = false; try{ ok = document.execCommand('copy'); }catch(err){}
+  t.remove(); return ok;
+}
+async function sapKopyala(t, adetli){
+  const L = sapSatirlari(t._ham), dolu = L.filter(x => x.sap), eksik = L.length - dolu.length;
+  if(!dolu.length){ showToast('Kopyalanacak SAP kodu yok, önce ürünlerin rengini seç', 5000); return; }
+  const ok = await panoyaYaz(dolu.flatMap(x => x.sap.split(' ').map(k => adetli ? k + '\t' + x.adet : k)).join('\r\n'));
+  showToast(!ok ? 'Kopyalanamadı, tarayıcı izin vermedi' : eksik ? `${dolu.length} ürün kopyalandı. ${eksik} ürünün SAP kodu eksik, onlar kopyada YOK` : `${dolu.length} ürün kopyalandı, SAP'de ilk Malzeme hücresine yapıştır`, eksik || !ok ? 7000 : 4000);
+}
+function sapYenile(t){
+  const L = sapSatirlari(t._ham), eksik = L.filter(x => !x.sap).length, b = document.getElementById('sapKopya'), n = document.getElementById('sapNot');
+  if(b) b.textContent = `SAP'ye kopyala (${L.length - eksik}/${L.length})`;
+  if(n) n.textContent = eksik ? `${eksik} üründe renk ya da tam kod seçilmedi. Seçilmeyenler SAP kopyasına girmez.` : 'Bütün ürünlerin SAP kodu hazır.';
+}
+function sapBagla(t){
+  const kutu = document.getElementById('tdetayBackdrop'), L = sapSatirlari(t._ham);
+  sapYenile(t);
+  document.getElementById('sapKopya').addEventListener('click', () => sapKopyala(t, true));
+  document.getElementById('sapKopyaKod').addEventListener('click', () => sapKopyala(t, false));
+  kutu.addEventListener('change', async ev => {
+    const alan = ev.target.closest('[data-sap]');
+    if(!alan) return;
+    const x = L[+alan.dataset.sap], sec = alan.querySelector('select'), inp = alan.querySelector('input');
+    let kod = '';
+    if(ev.target === sec){
+      inp.hidden = sec.value !== '*';
+      if(sec.value === '*'){ inp.focus(); return; }
+      kod = sec.value;
+    } else {
+      kod = inp.value.trim().toUpperCase().replace(/İ/g,'I').split(/[\s+,;]+/).filter(Boolean).join(' ');
+      if(kod && !SAP_KOD_RE.test(kod)){ showToast('SAP kodu yalnızca harf ve rakamdan oluşur, kontrol et', 5000); return; }
+      if(kod && !kod.includes(' ') && !kod.startsWith(x.kod) && !confirm(`${kod} bu ürünün koduyla (${x.kod}) başlamıyor. Yine de kaydedilsin mi?`)){ inp.value = ''; return; }
+    }
+    const a = getAuth(), eski = t._ham.sapKodlari, secim = sapSecimleri(t._ham);
+    if(kod) secim[x.kod] = kod; else delete secim[x.kod];
+    t._ham.sapKodlari = JSON.stringify(secim);
+    const ciz = () => {
+      const y = sapSatirlari(t._ham)[+alan.dataset.sap], gec = document.createElement('div');
+      gec.innerHTML = sapAlanHTML(y, alan.dataset.sap, true);
+      if(gec.firstElementChild){ alan.className = gec.firstElementChild.className; alan.innerHTML = gec.firstElementChild.innerHTML; }
+      if(document.body.contains(alan)) sapYenile(t);
+    };
+    ciz();
+    let hata = '';
+    try{
+      const res = a ? await apiCall({action:'teklifSap', token:a.token, kayit:t._key, urun:x.kod, kod}) : {error:'auth_required'};
+      if(!res.ok) hata = res.error === 'unknown_action' ? 'SAP kodu için Apps Script güncellenmeli' : res.error === 'auth_required' ? 'Oturum süresi dolmuş, tekrar giriş yap' : 'SAP kodu kaydedilemedi: ' + (res.msg || res.error || '');
+      else t._ham.sapKodlari = res.sapKodlari;
+    }catch(err){ hata = 'SAP kodu kaydedilemedi, bağlantıyı kontrol et'; }
+    if(hata){ t._ham.sapKodlari = eski; ciz(); showToast(hata, 5000); }
+  });
+}
+
 function duzenlemeEkrani(){
   document.body.classList.toggle('duzenleniyor', !!duzenleme);
   document.getElementById('duzenAd').textContent = duzenleme ? (duzenleme.t._ham.musteriAd || 'Teklif') + ' teklifi düzenleniyor' : '';
@@ -4315,7 +4424,7 @@ function personelBagla(t){
       if(!liste.ok) hata = liste.error === 'auth_required' ? 'Oturum süresi dolmuş, tekrar giriş yap' : 'Değiştirilemedi, tekrar dene';
       else if(!son) hata = 'Teklif bulunamadı, silinmiş olabilir';
       else {
-        const {gecmis, durum, tarih, kayitZamani, kullanici, personel, magaza, ...yeni} = son;
+        const {gecmis, durum, sapKodlari, tarih, kayitZamani, kullanici, personel, magaza, ...yeni} = son;
         const res = await apiCall({action:'teklifDuzenle', token:a.token, kayit:{kayitZamani, tarih, kullanici, musteriAd:son.musteriAd}, yeni:{...yeni, danisman:yeniKim}});
         if(!res.ok) hata = res.error === 'yetkisiz' ? 'Bu teklifi değiştirme yetkin yok' : res.error === 'danisman_gecersiz' ? 'Bu danışman seçilemiyor, listeden başka birini seç' : 'Değiştirilemedi: ' + (res.msg || res.error || '');
       }
